@@ -7,6 +7,10 @@ import { getNotifications } from "@/lib/admin/notifications";
 import { db } from "@/lib/supabase/admin";
 import { runningEntry } from "@/lib/time/server";
 import { TimerDock } from "@/components/admin/time/TimerDock";
+import { PushRuntime } from "@/components/admin/push/PushRuntime";
+import { NoteBubble } from "@/components/admin/notes/NoteBubble";
+import { getPrefs } from "@/lib/push/server";
+import { listNotes } from "@/lib/notes/server";
 import { signOut } from "@/app/admin/auth-actions";
 import { Sidebar } from "@/components/admin/Sidebar";
 import { AdminLive } from "@/components/admin/AdminLive";
@@ -25,12 +29,14 @@ export default async function PanelLayout({
   modal: React.ReactNode;
 }) {
   const [admin, newInquiries] = await Promise.all([requireAdmin(), countNewInquiries()]);
-  const [tasks, running, notifications, { data: profile }, appointmentsToday] = await Promise.all([
+  const [tasks, running, notifications, { data: profile }, appointmentsToday, pushPrefs, notes] = await Promise.all([
     taskBadge(admin.email),
     runningEntry(admin.email),
     getNotifications(admin.email),
     db().from("staff_profiles").select("avatar_url, display_name").eq("email", admin.email.toLowerCase()).maybeSingle(),
     todayCount(admin.email, todayBerlin()),
+    getPrefs(admin.email),
+    listNotes(admin.email),
   ]);
   return (
     <FeedbackProvider>
@@ -55,6 +61,8 @@ export default async function PanelLayout({
         {modal}
         <CommandPalette />
         <TimerDock running={running} />
+        <NoteBubble notes={notes} timerRunning={!!running} />
+        <PushRuntime unread={notifications.unread} sound={pushPrefs.sound} />
         <Suspense fallback={null}>
           <NavProgress />
         </Suspense>

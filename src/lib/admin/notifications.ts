@@ -5,7 +5,7 @@ import { visibleTo } from "@/lib/notify-filter";
 export type AdminNotification = { id: number; category: string; title: string; body: string; href: string | null; at: string; unread: boolean };
 
 /** App-Links (Mitarbeiter-App) in Verwaltungs-Links übersetzen */
-function toAdminHref(link: string | null): string | null {
+export function toAdminHref(link: string | null): string | null {
   if (!link) return null;
   if (link === "/notes") return "/admin#merkzettel";
   const [, kind, id] = link.split("/");
