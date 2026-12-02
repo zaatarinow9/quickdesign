@@ -7,6 +7,7 @@ export type AdminNotification = { id: number; category: string; title: string; b
 /** App-Links (Mitarbeiter-App) in Verwaltungs-Links übersetzen */
 function toAdminHref(link: string | null): string | null {
   if (!link) return null;
+  if (link === "/notes") return "/admin#merkzettel";
   const [, kind, id] = link.split("/");
   if (!id) return null;
   if (kind === "inquiries") return `/admin/anfragen/${id}`;

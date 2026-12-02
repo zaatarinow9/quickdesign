@@ -40,7 +40,7 @@ export default function DocumentDetail() {
           {d.kind === "rechnung" ? <Info icon="cash-outline" label={t.doc.paidAmount} value={f.money(Number(d.paid_amount))} /> : null}
           {d.first_viewed_at ? <Info icon="eye-outline" label={t.doc.viewed} value={`${f.dateTime(d.first_viewed_at)} · ${d.view_count}×`} /> : null}
           {d.accepted_at ? <Info icon="checkmark-done-outline" label={t.doc.accepted} value={f.dateTime(d.accepted_at)} /> : null}
-          <Info icon="person-outline" label={t.customer.title} value={d.company_name || d.customer_name} onPress={d.customer_id ? () => router.push(`/more/customers/${d.customer_id}`) : undefined} last />
+          <Info icon="person-outline" label={t.customer.title} value={d.company_name || d.customer_name} onPress={d.customer_id ? () => router.push(`/customers/${d.customer_id}`) : undefined} last />
         </Card>
       </Section>
       {d.items?.length ? (

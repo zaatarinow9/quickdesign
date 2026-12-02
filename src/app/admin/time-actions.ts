@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { assertAdmin } from "@/lib/auth";
+import { assertAdmin, hasFullAccess } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
 import { displayName } from "@/lib/admin/profile";
 import { elapsedSeconds, hoursLabel } from "@/lib/time/shared";
@@ -13,7 +13,14 @@ const optId = (v?: string | null) => (v && uuid.safeParse(v).success ? v : null)
 
 async function me() {
   const a = await assertAdmin();
-  return { email: a.email.toLowerCase(), name: await displayName(a.email, a.name) };
+  return { email: a.email.toLowerCase(), name: await displayName(a.email, a.name), all: hasFullAccess(a.role) };
+}
+
+/** Fremde Einträge dürfen nur Inhaber/Administratoren ändern – jeder sonst nur seine eigenen */
+async function mayEdit(id: string, u: { email: string; all: boolean }) {
+  if (u.all) return true;
+  const { data } = await db().from("time_entries").select("user_email").eq("id", id).maybeSingle();
+  return data?.user_email === u.email;
 }
 
 /** Stoppuhr starten (läuft schon eine, wird sie vorher gespeichert) */
@@ -94,8 +101,9 @@ export async function addManualEntry(input: { customerId?: string | null; date: 
 }
 
 export async function updateEntry(id: string, input: { note?: string | null; minutes?: number; customerId?: string | null }) {
-  await me();
+  const u = await me();
   if (!uuid.safeParse(id).success) return { error: "Ungültig." };
+  if (!(await mayEdit(id, u))) return { error: "Nur eigene Zeiten können bearbeitet werden." };
   const patch: Record<string, unknown> = {};
   if (input.note !== undefined) patch.note = input.note?.trim().slice(0, 1000) || null;
   if (input.minutes !== undefined && input.minutes > 0) patch.duration_seconds = Math.round(input.minutes * 60);
@@ -106,8 +114,9 @@ export async function updateEntry(id: string, input: { note?: string | null; min
 }
 
 export async function deleteEntry(id: string) {
-  await me();
+  const u = await me();
   if (!uuid.safeParse(id).success) return;
+  if (!(await mayEdit(id, u))) return;
   await db().from("time_entries").delete().eq("id", id);
   refresh();
 }

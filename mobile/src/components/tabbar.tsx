@@ -10,7 +10,7 @@ import { Icon, type IconName, shadow } from "./ui";
 
 const ICONS: Record<string, [IconName, IconName]> = {
   "(home)": ["home-outline", "home"],
-  inquiries: ["mail-unread-outline", "mail-unread"],
+  customers: ["people-outline", "people"],
   work: ["calendar-outline", "calendar"],
   files: ["folder-open-outline", "folder-open"],
   more: ["grid-outline", "grid"],
@@ -23,8 +23,10 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { state: auth } = useAuth();
   const unread = auth.status === "ready" ? auth.unread : 0;
-  const labels: Record<string, string> = { "(home)": t.tabs.home, inquiries: t.tabs.inquiries, work: t.tabs.work, files: t.tabs.files, more: t.tabs.more };
-  const routes = rtl ? [...state.routes].reverse() : state.routes;
+  const labels: Record<string, string> = { "(home)": t.tabs.home, customers: t.tabs.customers, work: t.tabs.work, files: t.tabs.files, more: t.tabs.more };
+  // Anfragen haben keinen eigenen Reiter mehr (Start + Mehr), bleiben aber als Seiten erreichbar
+  const visible = state.routes.filter((r) => r.name in ICONS);
+  const routes = rtl ? [...visible].reverse() : visible;
 
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: Math.max(insets.bottom - 6, 12) }}>

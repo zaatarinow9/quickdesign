@@ -37,3 +37,12 @@ export const hoursLabel = (s: number) => {
 };
 /** Dezimalstunden für Rechnungen: 2,25 h */
 export const decimalHours = (s: number) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(s / 3600)} h`;
+
+/** Initialen für Personen-Abzeichen: „Ahmad Abu Samir" → „AA" */
+export const initials = (name: string) =>
+  name
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]!.toUpperCase())
+    .join("") || "?";

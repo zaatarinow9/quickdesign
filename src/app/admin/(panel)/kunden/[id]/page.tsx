@@ -413,9 +413,9 @@ async function CustomerMeasurements({ customerId }: { customerId: string }) {
 /* ------------------------------ Zeiten ------------------------------ */
 
 async function CustomerTimes({ customerId }: { customerId: string }) {
-  const [{ listEntries }, { TimeEntries }, customers] = await Promise.all([import("@/lib/time/server"), import("@/components/admin/time/TimeEntries"), customerOptionsForFolders()]);
-  const entries = await listEntries({ customerId, limit: 1000 });
-  return <TimeEntries entries={entries} customers={customers} customerId={customerId} />;
+  const [{ listEntries }, { TimeEntries }, customers, { requireAdmin, hasFullAccess }] = await Promise.all([import("@/lib/time/server"), import("@/components/admin/time/TimeEntries"), customerOptionsForFolders(), import("@/lib/auth")]);
+  const [entries, admin] = await Promise.all([listEntries({ customerId, limit: 1000 }), requireAdmin()]);
+  return <TimeEntries entries={entries} customers={customers} customerId={customerId} me={admin.email.toLowerCase()} canEditAll={hasFullAccess(admin.role)} />;
 }
 
 /* ------------------------------ Aufgaben ------------------------------ */

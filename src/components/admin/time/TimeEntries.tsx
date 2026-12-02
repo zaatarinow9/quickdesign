@@ -6,7 +6,7 @@ import { Clock, Loader2, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { addManualEntry, deleteEntry, updateEntry } from "@/app/admin/time-actions";
 import { useFeedback } from "@/components/admin/feedback";
 import { DatePicker } from "@/components/admin/DatePicker";
-import { clock, decimalHours, elapsedSeconds, hoursLabel, type TimeEntry } from "@/lib/time/shared";
+import { clock, decimalHours, elapsedSeconds, hoursLabel, initials, type TimeEntry } from "@/lib/time/shared";
 import { openTimer } from "./TimerDock";
 
 const dayLabel = (iso: string) => new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(new Date(iso));
@@ -14,7 +14,8 @@ const hm = (iso: string) => new Intl.DateTimeFormat("de-DE", { hour: "2-digit", 
 const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(iso));
 
 /** Zeiten: nach Tagen gruppiert, Summe, Nachtragen, Bearbeiten, Löschen */
-export function TimeEntries({ entries, customers, customerId }: { entries: TimeEntry[]; customers: { id: string; label: string }[]; customerId?: string }) {
+export function TimeEntries({ entries, customers, customerId, me, canEditAll = false, showPerson = true }: { entries: TimeEntry[]; customers: { id: string; label: string }[]; customerId?: string; me?: string; canEditAll?: boolean; showPerson?: boolean }) {
+  const mayEdit = (e: TimeEntry) => canEditAll || (!!me && e.user_email === me);
   const { toast, confirm } = useFeedback();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
@@ -118,7 +119,13 @@ export function TimeEntries({ entries, customers, customerId }: { entries: TimeE
               <ul className="divide-y divide-ink/[0.05]">
                 {list.map((e) => (
                   <li key={e.id} className="group flex flex-wrap items-center gap-3 px-4 py-2.5">
-                    <Clock className="size-4 shrink-0 text-accent" aria-hidden />
+                    {showPerson ? (
+                      <span title={e.user_name ?? e.user_email} className={`grid size-7 shrink-0 place-items-center rounded-full text-[0.62rem] font-bold ${me && e.user_email === me ? "bg-accent text-white" : "bg-ink text-white"}`}>
+                        {initials(e.user_name ?? e.user_email)}
+                      </span>
+                    ) : (
+                      <Clock className="size-4 shrink-0 text-accent" aria-hidden />
+                    )}
                     <span className="w-28 shrink-0 text-sm tabular-nums text-stone-dark">
                       {hm(e.started_at)}–{e.ended_at ? hm(e.ended_at) : "…"}
                     </span>
@@ -144,13 +151,14 @@ export function TimeEntries({ entries, customers, customerId }: { entries: TimeE
                               </Link>
                             ) : null}
                             {!customerId && name(e) ? " · " : ""}
-                            {e.user_name ?? e.user_email}
+                            {!customerId && !name(e) ? "Ohne Kunde · " : ""}
+                            <span className={me && e.user_email === me ? "font-medium text-accent" : ""}>{e.user_name ?? e.user_email}</span>
                           </span>
                         </>
                       )}
                     </span>
                     <span className="font-mono text-sm font-bold tabular-nums">{clock(elapsedSeconds(e))}</span>
-                    <button type="button" onClick={() => setEdit(e.id)} className="grid size-8 place-items-center rounded-lg text-stone-dark opacity-0 hover:bg-ink/[0.06] group-hover:opacity-100 max-sm:opacity-100" aria-label="Notiz bearbeiten">
+                    {mayEdit(e) ? (<><button type="button" onClick={() => setEdit(e.id)} className="grid size-8 place-items-center rounded-lg text-stone-dark opacity-0 hover:bg-ink/[0.06] group-hover:opacity-100 max-sm:opacity-100" aria-label="Notiz bearbeiten">
                       <Pencil className="size-3.5" />
                     </button>
                     <button
@@ -163,7 +171,7 @@ export function TimeEntries({ entries, customers, customerId }: { entries: TimeE
                       aria-label="Löschen"
                     >
                       <Trash2 className="size-3.5" />
-                    </button>
+                    </button></>) : <span className="w-16" />}
                   </li>
                 ))}
               </ul>

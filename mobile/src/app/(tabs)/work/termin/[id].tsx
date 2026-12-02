@@ -89,7 +89,7 @@ export default function AppointmentDetail() {
           <Info icon="time-outline" label={t.appt.when} value={`${f.weekday(day)}, ${localTime(a.starts_at)}–${localTime(a.ends_at)}`} />
           {a.location ? <Info icon="location-outline" label={t.appt.location} value={a.location} onPress={() => openUrl(`https://maps.apple.com/?q=${encodeURIComponent(a.location!)}`)} /> : null}
           {phone ? <Info icon="call-outline" label={t.common.contact} value={phone} onPress={() => call(phone)} /> : null}
-          {a.customer ? <Info icon="person-outline" label={t.appt.customer} value={a.customer.company_name || a.customer.name} onPress={() => router.push(`/more/customers/${a.customer!.id}`)} last /> : null}
+          {a.customer ? <Info icon="person-outline" label={t.appt.customer} value={a.customer.company_name || a.customer.name} onPress={() => router.push(`/customers/${a.customer!.id}`)} last /> : null}
         </List>
       </Section>
 

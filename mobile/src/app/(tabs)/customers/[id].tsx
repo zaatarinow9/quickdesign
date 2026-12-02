@@ -4,6 +4,7 @@ import { fmt, useT } from "@/lib/i18n";
 import { docTone, inquiryTone, projectTone } from "@/lib/theme";
 import { Actions, Card, Chip, ErrorView, Hero, Info, Item, List, Loading, Page, Section, Txt } from "@/components/ui";
 import { call, mail, openUrl, whatsapp } from "@/components/contact";
+import { kindStyle, type ApptKind } from "@/lib/appointments";
 
 type Cust = { id: string; customer_number: string; kind: string; name: string; company_name: string | null; email: string | null; phone: string | null; street: string | null; postal_code: string | null; city: string | null; website: string | null; notes: string | null };
 type Data = {
@@ -11,6 +12,8 @@ type Data = {
   documents: { id: string; kind: string; number: string | null; status: string; title: string; gross_total: number | null; doc_date: string }[];
   projects: { id: string; number: string; title: string; status: string; appointment_date: string | null }[];
   inquiries: { id: string; reference: string; status: string; created_at: string; message: string }[];
+  measurements?: { id: string; number: string; title: string; status: string; measured_at: string; count: number }[];
+  appointments?: { id: string; title: string; kind: ApptKind; starts_at: string; ends_at: string; status: string }[];
 };
 
 export default function Customer() {
@@ -22,9 +25,18 @@ export default function Customer() {
   if (error || !data) return <Page back><ErrorView code={error ?? "error"} onRetry={reload} /></Page>;
   const x = data.item;
   const address = [x.street, [x.postal_code, x.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const name = x.company_name || x.name;
+  const plan = (kind: ApptKind) => router.push({ pathname: "/work/termin-neu", params: { customer: x.id, customerName: name, kind, location: address } });
   return (
     <Page back>
       <Hero eyebrow={x.customer_number} title={x.company_name || x.name} subtitle={x.company_name ? x.name : null} chips={<Chip label={t.customer.kind[x.kind as "privat" | "firma"] ?? x.kind} tone="blue" />} />
+      <Actions
+        items={[
+          { icon: "resize", label: t.customer.newMeasure, onPress: () => router.push({ pathname: "/customers/measure/new", params: { customer: x.id } }), tone: "amber" },
+          { icon: "calendar", label: t.customer.planAppt, onPress: () => plan("beratung"), tone: "blue" },
+          { icon: "construct", label: t.customer.planMontage, onPress: () => plan("montage"), tone: "green" },
+        ]}
+      />
       <Actions
         items={[
           ...(x.phone ? [{ icon: "call" as const, label: t.common.call, onPress: () => call(x.phone!), tone: "blue" as const }, { icon: "logo-whatsapp" as const, label: t.common.whatsapp, onPress: () => whatsapp(x.phone!), tone: "green" as const }] : []),
@@ -49,6 +61,28 @@ export default function Customer() {
           </Card>
         </Section>
       ) : null}
+      {data.appointments?.length ? (
+        <Section title={t.customer.upcoming}>
+          <List>
+            {data.appointments.map((a) => (
+              <Item key={a.id} icon={kindStyle[a.kind]?.icon ?? "calendar"} tone={a.kind === "montage" ? "green" : a.kind === "aufmass" ? "amber" : "blue"} title={a.title} subtitle={f.dateTime(a.starts_at)} onPress={() => router.push(`/work/termin/${a.id}`)} />
+            ))}
+          </List>
+        </Section>
+      ) : null}
+      <Section title={t.measure.list} action={{ label: `+ ${t.measure.new}`, onPress: () => router.push({ pathname: "/customers/measure/new", params: { customer: x.id } }) }}>
+        {data.measurements?.length ? (
+          <List>
+            {data.measurements.map((m) => (
+              <Item key={m.id} icon="resize" tone={m.status === "fertig" ? "green" : "amber"} title={m.title} subtitle={`${m.number} · ${f.date(m.measured_at)}`} meta={`${m.count} ${t.measure.positions}`} trailing={<Chip label={t.measure.status[m.status] ?? m.status} tone={m.status === "fertig" ? "green" : "amber"} />} onPress={() => router.push(`/customers/measure/${m.id}`)} chevron={false} />
+            ))}
+          </List>
+        ) : (
+          <Card>
+            <Txt v="meta">{t.measure.none}</Txt>
+          </Card>
+        )}
+      </Section>
       {data.projects.length ? (
         <Section title={t.customer.projects}>
           <List>

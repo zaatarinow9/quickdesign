@@ -45,6 +45,29 @@ const notifications = [
 const counts = { alle: 4, aktiv: 4, neu: 1, bearbeitung: 3, erledigt: 0 };
 
 /** Antworten der API im Vorschau-Modus */
+const customers = [
+  { id: id(31), customer_number: "K-1042", kind: "firma", status: "aktiv", name: "Laura Becker", company_name: "Café Lindenblatt", email: "laura@lindenblatt.de", phone: "+49 681 123456", street: "Bahnhofstraße 42", postal_code: "66111", city: "Saarbrücken", website: "lindenblatt.de", notes: "Neueröffnung am 1. Dezember – Schaufenster + Flyer.", updated_at: ago(30) },
+  { id: id(32), customer_number: "K-1041", kind: "firma", status: "aktiv", name: "Thomas Wagner", company_name: "Wagner Bau GmbH", email: "t.wagner@wagner-bau.de", phone: "+49 681 987654", street: null, postal_code: null, city: "St. Ingbert", website: null, notes: null, updated_at: ago(300) },
+  { id: id(33), customer_number: "K-1039", kind: "privat", status: "lead", name: "Ahmad Al-Hassan", company_name: null, email: "ahmad@example.de", phone: "+49 176 5550123", street: null, postal_code: null, city: "Saarbrücken", website: null, notes: null, updated_at: ago(900) },
+  { id: id(34), customer_number: "K-1035", kind: "firma", status: "aktiv", name: "Sara Nouri", company_name: "Praxis Nouri", email: "info@praxis-nouri.de", phone: null, street: null, postal_code: null, city: "Völklingen", website: null, notes: null, updated_at: ago(3000) },
+];
+const photo = (seed: string) => `https://images.unsplash.com/${seed === "fenster1" ? "photo-1441986300917-64674bd600d8" : "photo-1555396273-367ea4eb4db5"}?w=600&q=70`;
+const measureItems = [
+  { id: id(41), position: 1, label: "Schaufenster links", width_cm: 240, height_cm: 180, quantity: 1, material: "Folie weiß, matt", notes: null, photo_url: photo("fenster1"), photo_width: 600, photo_height: 450 },
+  { id: id(42), position: 2, label: "Schaufenster rechts", width_cm: 240, height_cm: 180, quantity: 1, material: "Folie weiß, matt", notes: null, photo_url: photo("fenster2"), photo_width: 600, photo_height: 450 },
+  { id: id(43), position: 3, label: "Tür – Öffnungszeiten", width_cm: 60, height_cm: 40, quantity: 2, material: "Plott", notes: "Unten rechts, 20 cm über Griff", photo_url: null, photo_width: null, photo_height: null },
+];
+const measures = [
+  { id: id(51), number: "AM-2026-0018", title: "Schaufenster Neueröffnung", status: "offen", measured_at: day(0), site_address: "Bahnhofstraße 42, 66111 Saarbrücken", customer: { id: id(31), name: "Laura Becker", company_name: "Café Lindenblatt" }, count: 3, photos: 2 },
+  { id: id(52), number: "AM-2026-0016", title: "Bauzaun Einfahrt", status: "fertig", measured_at: day(-3), site_address: "St. Ingbert", customer: { id: id(32), name: "Thomas Wagner", company_name: "Wagner Bau GmbH" }, count: 6, photos: 6 },
+];
+const notes = [
+  { id: id(61), title: "Folie für Lindenblatt bestellen", done: false, done_at: null, due_at: new Date(now + 3 * 3600e3).toISOString(), sort: 1, created_at: ago(120) },
+  { id: id(62), title: "Wagner zurückrufen wegen Banner", done: false, done_at: null, due_at: null, sort: 2, created_at: ago(300) },
+  { id: id(63), title: "Leiter aus dem Lager mitnehmen", done: false, done_at: null, due_at: null, sort: 3, created_at: ago(500) },
+  { id: id(64), title: "Rechnung Praxis Nouri schicken", done: true, done_at: ago(60), due_at: null, sort: 4, created_at: ago(900) },
+];
+
 export function demoApi(path: string): unknown {
   const p = path.split("?")[0];
   const one = (list: { id: string }[]) => list.find((x) => p.endsWith(x.id));
@@ -87,7 +110,25 @@ export function demoApi(path: string): unknown {
   if (p === "/shop") return { items: shop };
   if (p.startsWith("/shop/")) return { item: one(shop) ?? shop[0] };
   if (p === "/notifications") return { items: notifications, lastReadAt: ago(30) };
-  if (p === "/customers") return { items: [] };
+  if (p === "/customers") return { items: customers };
+  if (p.startsWith("/customers/"))
+    return {
+      item: one(customers) ?? customers[0],
+      documents: [],
+      projects: projects.slice(0, 1).map((x) => ({ id: x.id, number: x.number, title: x.title, status: x.status, appointment_date: x.appointment_date })),
+      inquiries: inquiries.slice(0, 1),
+      measurements: measures.slice(0, 1),
+      appointments: [{ id: id(71), title: "Montage Schaufenster", kind: "montage", starts_at: new Date(now + 2 * 864e5).toISOString(), ends_at: new Date(now + 2 * 864e5 + 3 * 3600e3).toISOString(), status: "geplant", staff: [] }],
+    };
+  if (p === "/measurements") return { items: measures };
+  if (p.startsWith("/measurements/"))
+    return {
+      item: { id: id(51), number: "AM-2026-0018", title: "Schaufenster Neueröffnung", site_address: "Bahnhofstraße 42, 66111 Saarbrücken", measured_at: day(0), status: "offen", notes: "Fenster vorher reinigen, Folie liegt im Lager Regal B.", customer_id: id(31) },
+      customer: customers[0],
+      project: null,
+      items: measureItems,
+    };
+  if (p === "/notes") return { items: notes };
   if (p === "/documents") return { items: [] };
   return { ok: true };
 }

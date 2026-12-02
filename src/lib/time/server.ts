@@ -18,3 +18,9 @@ export async function listEntries(opts: { customerId?: string; user?: string; si
   const { data } = await q;
   return (data ?? []).map((r) => norm(r as Record<string, unknown>));
 }
+
+/** Alle gerade laufenden Stoppuhren (Team-Übersicht: wer arbeitet gerade woran) */
+export async function listRunning(): Promise<TimeEntry[]> {
+  const { data } = await db().from("time_entries").select(COLS).is("ended_at", null).order("started_at");
+  return (data ?? []).map((r) => norm(r as Record<string, unknown>));
+}

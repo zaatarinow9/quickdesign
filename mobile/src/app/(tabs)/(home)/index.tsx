@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { fmt, useT } from "@/lib/i18n";
 import { brand, inquiryTone, projectTone, radius, shopTone, space } from "@/lib/theme";
 import { Chip, Empty, ErrorView, Icon, Item, Kpi, List, Loading, Page, Section, Txt, typeIcon } from "@/components/ui";
+import { Notes } from "@/components/notes";
 
 type Dash = {
   date: string;
@@ -60,6 +61,11 @@ export default function Home() {
             {[brand.cyan, brand.magenta, brand.yellow, "#ffffff"].map((col) => <View key={col} style={{ width: 18, height: 3, borderRadius: 2, backgroundColor: col }} />)}
           </View>
         </LinearGradient>
+      </View>
+
+      {/* Merkzettel: schnell etwas notieren, abhaken */}
+      <View style={{ paddingHorizontal: space.page, marginTop: 14 }}>
+        <Notes compact />
       </View>
 
       {loading ? <Loading /> : error && !data ? <ErrorView code={error} onRetry={reload} /> : data ? (

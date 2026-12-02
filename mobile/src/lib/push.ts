@@ -46,6 +46,7 @@ export async function unregisterPush() {
 /** Link aus der Benachrichtigung → Bildschirm in der App */
 export function routeFor(link: string | null | undefined): string | null {
   if (!link) return null;
+  if (link === "/notes") return "/notes";
   const m = link.match(/^\/(inquiries|shop|files|projects|documents|appointments|tasks)\/([0-9a-f-]{36})$/i);
   if (!m) return null;
   const [, kind, id] = m;

@@ -29,7 +29,8 @@ function Chip({ label, on, color, onPress, leading }: { label: string; on: boole
 }
 
 export default function AppointmentForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string; customer?: string; customerName?: string; kind?: string; location?: string }>();
+  const { id } = params;
   const { t, lang } = useT();
   const f = fmt(lang);
   const c = useColors();
@@ -37,18 +38,19 @@ export default function AppointmentForm() {
   const me = state.status === "ready" ? state.me.email : "";
   const existing = useApi<{ item: Appt; team: Member[] }>(id ? `/appointments/${id}` : null);
   const team = useApi<{ items: Member[] }>("/team");
-  const [kind, setKind] = useState<ApptKind>("beratung");
+  const [kind, setKind] = useState<ApptKind>(apptKinds.includes(params.kind as ApptKind) ? (params.kind as ApptKind) : "beratung");
   const [date, setDate] = useState(todayLocal());
   const [start, setStart] = useState("10:00");
-  const [duration, setDuration] = useState(60);
+  const [duration, setDuration] = useState(params.kind === "montage" ? 180 : 60);
   const [staff, setStaff] = useState<string[]>(me ? [me] : []);
-  const [customer, setCustomer] = useState<Customer | null>(null);
+  // aus der Kundenakte geöffnet → Kunde schon gewählt
+  const [customer, setCustomer] = useState<Customer | null>(params.customer && params.customerName ? { id: params.customer, name: params.customerName, company_name: null, phone: null } : null);
   const [freeName, setFreeName] = useState(false);
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [title, setTitle] = useState("");
   const [agenda, setAgenda] = useState("");
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState(params.location ?? "");
   const [notes, setNotes] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);

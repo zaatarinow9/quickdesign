@@ -8,6 +8,8 @@ import { Badge, Card, EmptyState, Notice, PageHeader, Stat } from "@/components/
 import { listAppointments } from "@/lib/projects/server";
 import { addDays } from "@/lib/documents/format";
 import { AppointmentAgenda } from "@/components/admin/projects/AppointmentCard";
+import { Notes } from "@/components/admin/notes/Notes";
+import { listNotes } from "@/lib/notes/server";
 
 export const metadata = { title: "Übersicht" };
 
@@ -21,7 +23,7 @@ function greeting() {
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const admin = await requireAdmin();
   const sp = await searchParams;
-  const s = await overviewStats();
+  const [s, notes] = await Promise.all([overviewStats(), listNotes(admin.email)]);
   const nextAppointments = (await listAppointments(s.today, addDays(s.today, 7))).filter((p) => p.status !== "abgeschlossen");
   const trend = s.revenuePrevMonth > 0 ? Math.round(((s.revenueMonth - s.revenuePrevMonth) / s.revenuePrevMonth) * 100) : null;
   const firstName = (admin.name ?? "").split(" ")[0];
@@ -63,6 +65,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             <span className="text-[0.8rem] font-semibold">{label === "Dateien" ? "Hochladen" : `+ ${label}`}</span>
           </Link>
         ))}
+      </div>
+
+      <div className="mb-6 max-w-3xl">
+        <Notes notes={notes} />
       </div>
 
       {sp["kein-zugriff"] ? (

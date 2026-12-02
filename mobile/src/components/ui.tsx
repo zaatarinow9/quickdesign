@@ -457,7 +457,7 @@ export function pick<T extends string>(title: string, options: { value: T; label
   Alert.alert(title, undefined, [...options.slice(0, 6).map((o) => ({ text: o.label, onPress: () => onPick(o.value) })), { text: cancel, style: "cancel" as const }]);
 }
 
-export function Field({ value, onChangeText, placeholder, multiline, secure, keyboard, autoFocus, style }: { value: string; onChangeText: (v: string) => void; placeholder?: string; multiline?: boolean; secure?: boolean; keyboard?: "email-address" | "number-pad" | "default"; autoFocus?: boolean; style?: StyleProp<TextStyle> }) {
+export function Field({ value, onChangeText, placeholder, multiline, secure, keyboard, autoFocus, style }: { value: string; onChangeText: (v: string) => void; placeholder?: string; multiline?: boolean; secure?: boolean; keyboard?: "email-address" | "number-pad" | "decimal-pad" | "default"; autoFocus?: boolean; style?: StyleProp<TextStyle> }) {
   const c = useColors();
   const { rtl } = useT();
   return (

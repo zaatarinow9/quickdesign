@@ -8,10 +8,8 @@ import { assertAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/admin/log";
 import { putInTrash } from "@/lib/admin/trash";
-import { headObject, isR2Configured, presignUpload } from "@/lib/files/r2";
-import { ensureCustomerFolder } from "@/lib/customers/folder";
-import { joinFolder } from "@/lib/files/shared";
-import { getSettings } from "@/lib/settings/server";
+import { isR2Configured, presignUpload } from "@/lib/files/r2";
+import { createMeasurementCore, fileMeasurePhoto } from "@/lib/measure/write";
 
 const uuid = z.uuid();
 const cm = z.number().min(0).max(100000).nullable();
@@ -31,38 +29,10 @@ export async function createMeasurement(input: {
   date?: string;
 }): Promise<{ error?: string } | never> {
   const admin = await assertAdmin();
-  const client = db();
-  let customerId = input.customerId && uuid.safeParse(input.customerId).success ? input.customerId : null;
-  if (!customerId && input.newCustomer?.name?.trim()) {
-    const nc = input.newCustomer;
-    const { data, error } = await client
-      .from("customers")
-      .insert({ name: nc.name.trim().slice(0, 160), company_name: nc.company?.trim().slice(0, 160) || null, phone: nc.phone?.trim().slice(0, 60) || null, kind: nc.company ? "firma" : "privat", status: "lead", source: "aufmass", created_by: admin.email })
-      .select("id, name, company_name, customer_number, created_at")
-      .single();
-    if (error || !data) return { error: "Kunde konnte nicht angelegt werden." };
-    customerId = data.id;
-    await ensureCustomerFolder(data);
-  }
-  let address = input.address?.trim().slice(0, 300) || null;
-  if (!address && customerId) {
-    const { data: c } = await client.from("customers").select("street, postal_code, city").eq("id", customerId).maybeSingle();
-    if (c) address = [c.street, [c.postal_code, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  }
-  const { data: num } = await client.rpc("next_measurement_number");
-  const { data, error } = await client
-    .from("measurements")
-    .insert({
-      number: num as string,
-      customer_id: customerId,
-      title: input.title?.trim().slice(0, 200) || "Aufmaß",
-      site_address: address,
-      measured_at: /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date : undefined,
-      created_by: admin.name || admin.email,
-    })
-    .select("id, number")
-    .single();
-  if (error || !data) return { error: "Aufmaß konnte nicht angelegt werden." };
+  const r = await createMeasurementCore(input, { email: admin.email, name: admin.name || admin.email });
+  if ("error" in r) return { error: r.error };
+  const data = { id: r.id, number: r.number };
+  const customerId = r.customerId;
   after(() => logActivity(admin.email, "erstellt", "aufmass", customerId, `Aufmaß ${data.number} angelegt`));
   refresh(undefined, customerId);
   redirect(`/admin/aufmass/${data.id}`);
@@ -142,33 +112,7 @@ export async function saveMeasureItem(input: z.input<typeof itemSchema>): Promis
   if (d.markedKey) {
     const markedKey = d.markedKey;
     const itemId = id!;
-    after(async () => {
-      const { data: m } = await client.from("measurements").select("number, customer_id, customer:customers(id, name, company_name, customer_number, folder_path, created_at)").eq("id", d.measurementId).maybeSingle();
-      const cust = m && (Array.isArray(m.customer) ? m.customer[0] : m.customer);
-      if (!m || !cust) return;
-      const root = await ensureCustomerFolder(cust as never);
-      const s = await getSettings();
-      const sub = s.files.customerSubfolders.find((f) => /aufma/i.test(f)) ?? "Aufmaß & Fotos";
-      const folder = joinFolder(root, sub, m.number as string);
-      await client.from("file_folders").upsert([{ path: joinFolder(root, sub), created_by: "system" }, { path: folder, created_by: "system" }], { onConflict: "path", ignoreDuplicates: true });
-      const head = await headObject(markedKey).catch(() => null);
-      const { data: it } = await client.from("measurement_items").select("position, label").eq("id", itemId).maybeSingle();
-      const name = `${String(it?.position ?? 1).padStart(2, "0")} ${(it?.label || "Position").replace(/[\\/]/g, "-")}.jpg`;
-      // vorherige Version dieser Position ersetzen
-      await client.from("files").delete().eq("folder", folder).eq("name", name);
-      await client.from("files").insert({
-        object_key: markedKey,
-        name,
-        size: head?.size ?? 0,
-        content_type: "image/jpeg",
-        folder,
-        customer_id: cust.id,
-        status: "neu",
-        uploaded_by: admin.name || admin.email,
-        complete: true,
-        message: `Aufmaß ${m.number}`,
-      });
-    });
+    after(() => fileMeasurePhoto(d.measurementId, itemId, markedKey, admin.name || admin.email));
   }
   refresh(d.measurementId);
   return { id };
