@@ -9,7 +9,6 @@ import { Logo } from "@/components/brand/Logo";
 import { useLenis } from "@/components/motion/MotionProvider";
 import { services } from "@/content/services";
 import { navigation, printly, site } from "@/content/site";
-import { LiberationChip } from "./LiberationChip";
 import { cn } from "@/lib/utils";
 
 /** Text that rolls upward on hover — the duplicate slides in from below. */
@@ -235,7 +234,6 @@ export default function Header() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <LiberationChip className="hidden md:flex" />
             <a
               href={printly.url}
               target="_blank"

@@ -19,6 +19,10 @@ export function SettingsEditor({ initial, mode }: { initial: ShopSettings; mode:
 
   const shipping = (
     <>
+      <Card title="استقبال الطلبات">
+        <Toggle checked={!s.ordersClosed} onChange={(v) => up((x) => ({ ...x, ordersClosed: !v }))} label="المتجر يستقبل طلبات" hint="عند الإيقاف يبقى المتجر ظاهراً، لكن السلة والدفع متوقفان ويظهر تنبيه أعلى الصفحة." />
+      </Card>
+
       <Card title="الطلب المسبق (خصم الحجز المبكر)">
         <div className="space-y-5">
           <Toggle

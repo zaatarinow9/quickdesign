@@ -34,6 +34,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const lang = isLang(parsed.data.lang) ? parsed.data.lang : "de";
   const store = await getStore();
+  if (store.settings.ordersClosed) return NextResponse.json({ error: "closed" }, { status: 410 });
   const resolved = parsed.data.items.map((l) => resolveLine(store, l));
   if (resolved.some((l) => !l)) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const price = priceCart(store, resolved.filter((l): l is NonNullable<typeof l> => !!l));

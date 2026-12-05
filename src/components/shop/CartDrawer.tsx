@@ -178,6 +178,11 @@ export function CartDrawer() {
                     </div>
                   </dl>
 
+                  {store.settings.ordersClosed ? (
+                    <div className="mt-4 rounded-xl bg-[var(--card)] p-4 text-sm leading-relaxed ring-1 ring-[var(--line)]">
+                      <p>{lang === "ar" ? "استقبال الطلبات متوقف حالياً." : "Bestellungen sind derzeit geschlossen."}</p>
+                    </div>
+                  ) : null}
                   {state === "disabled" || state === "error" ? (
                     <div className="mt-4 rounded-xl bg-[var(--card)] p-4 text-sm leading-relaxed ring-1 ring-[var(--line)]">
                       <p>{state === "disabled" ? t.cart.disabled : t.cart.error}</p>
@@ -190,7 +195,7 @@ export function CartDrawer() {
                   <button
                     type="button"
                     onClick={checkout}
-                    disabled={state === "loading"}
+                    disabled={state === "loading" || store.settings.ordersClosed}
                     className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--green)] font-medium text-white transition hover:bg-[var(--green-2)] disabled:opacity-70"
                   >
                     {state === "loading" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}

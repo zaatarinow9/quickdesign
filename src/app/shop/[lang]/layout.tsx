@@ -55,6 +55,11 @@ export default async function ShopLayout({ children, params }: { children: React
   return (
     <div lang={lang} dir={dirOf(lang)} className={`shop-root ${thmanyahSans.variable} min-h-screen antialiased`}>
       <div className="shop-tricolor h-[3px]" aria-hidden />
+      {store.settings.ordersClosed ? (
+        <div className="bg-[var(--ink,#1a1a1a)] px-4 py-3 text-center text-sm font-medium text-white">
+          {lang === "ar" ? "انتهت فترة الطلبات حالياً – شكراً لكل من طلب معنا! للاستفسار تواصلوا معنا عبر واتساب." : "Bestellungen sind derzeit geschlossen – vielen Dank an alle Bestellerinnen und Besteller! Fragen gern per WhatsApp."}
+        </div>
+      ) : null}
       <div className="border-b border-[var(--line)] bg-[var(--paper-2)] text-xs text-[var(--muted)]">
         <div className="mx-auto flex h-9 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <span className="truncate">

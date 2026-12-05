@@ -193,6 +193,7 @@ const baseStore: ShopStore = {
     },
     // TODO(Inhaber): Vorbestellrabatt und Enddatum in der Shop-Verwaltung bestätigen.
     preorder: { enabled: true, pct: 10, until: "", combine: false },
+    ordersClosed: false,
     // TODO(Inhaber): Letzter Bestelltag für Lieferung vor dem 8.12.
     campaign: { anniversary: "2026-12-08", lastOrderDay: "2026-12-02" },
     whatsapp: "4915772785677",

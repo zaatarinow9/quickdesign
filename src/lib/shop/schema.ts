@@ -136,6 +136,8 @@ export const settingsSchema = z.object({
     combine: z.boolean(),
   }),
   campaign: z.object({ anniversary: date, lastOrderDay: date }),
+  /** Bestellungen pausiert: Shop bleibt sichtbar, Kasse und „In den Warenkorb“ sind gesperrt */
+  ordersClosed: z.boolean().default(false),
   whatsapp: z.string().regex(/^\d{6,16}$/),
   hero: z.object({ eyebrow: L, title: L, text: L, image: img.default("") }),
   story: z.object({ eyebrow: L, title: L, quote: L, paragraphs: z.array(L).max(8), images: z.array(storyImage).max(12), image: img.default("") }),

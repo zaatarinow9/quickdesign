@@ -354,9 +354,9 @@ export function CustomizerView({
           </ul>
         </div>
 
-        <button type="button" onClick={onAdd} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--green)] px-5 font-medium text-white transition hover:bg-[var(--green-2)]">
+        <button type="button" onClick={onAdd} disabled={store.settings.ordersClosed} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--green)] px-5 font-medium text-white transition hover:bg-[var(--green-2)] disabled:cursor-not-allowed disabled:opacity-50">
           {added ? <Check className="size-4" aria-hidden /> : null}
-          {added ? "تمت الإضافة إلى السلة" : pieces > 0 ? `أضف ${pieces} قطع إلى السلة` : "أضف إلى السلة"}
+          {store.settings.ordersClosed ? "استقبال الطلبات متوقف حالياً" : added ? "تمت الإضافة إلى السلة" : pieces > 0 ? `أضف ${pieces} قطع إلى السلة` : "أضف إلى السلة"}
           {pieces > 0 && !added ? <span className="ltr-num text-white/70">· {money(prePct ? reduce(sum) : sum)}</span> : null}
         </button>
 
