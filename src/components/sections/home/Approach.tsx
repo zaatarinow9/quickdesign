@@ -40,10 +40,11 @@ export default function Approach({ index = "03" }: { index?: string }) {
           </div>
           {STEPS.map((step, i) => (
             <li key={step.title} className="relative pb-16 pl-16 last:pb-0 sm:pl-24">
+              {/* Zahl außerhalb der Einblend-Animation: ein transformiertes Elternteil würde sie sonst kurz über den Text schieben */}
+              <span className="absolute left-0 top-0 grid h-[2.3rem] w-[2.3rem] place-items-center rounded-full bg-paper-2 font-mono text-xs ring-1 ring-ink/15 sm:h-[2.8rem] sm:w-[2.8rem]">
+                {String(i + 1).padStart(2, "0")}
+              </span>
               <Reveal amount={0.6}>
-                <span className="absolute left-0 top-0 grid h-[2.3rem] w-[2.3rem] place-items-center rounded-full bg-paper-2 font-mono text-xs ring-1 ring-ink/15 sm:h-[2.8rem] sm:w-[2.8rem]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
                 <h3 className="font-[family-name:var(--font-display)] text-3xl font-medium tracking-tight sm:text-5xl">{step.title}</h3>
                 <p className="mt-4 max-w-md text-lg leading-relaxed text-stone-dark">{step.text}</p>
               </Reveal>

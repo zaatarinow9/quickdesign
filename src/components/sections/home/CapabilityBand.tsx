@@ -25,7 +25,7 @@ export default function CapabilityBand() {
             {word}
           </span>
         ))}
-        itemClassName="px-6 font-[family-name:var(--font-display)] text-[clamp(2.5rem,7vw,6.5rem)] font-medium leading-none tracking-[-0.04em] sm:px-10"
+        itemClassName="px-6 font-[family-name:var(--font-display)] text-[clamp(2.5rem,7vw,6.5rem)] font-medium leading-[1.12] pb-[0.06em] tracking-[-0.04em] sm:px-10"
         separator={<LogoMark className="w-8 shrink-0 text-paper sm:w-12" title="" />}
       />
       <Marquee
