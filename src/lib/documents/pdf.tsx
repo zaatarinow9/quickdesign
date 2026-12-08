@@ -22,14 +22,14 @@ function registerFonts() {
     family: "Outfit",
     fonts: [500, 600].map((w) => ({ src: path.join(ASSETS, `outfit-latin-${w}-normal.woff`), fontWeight: w })),
   });
-  // Arabisch (Kundennamen, Positionen …): Ersatzschrift mit fertigen Buchstabenformen, Richtung/Verbindung macht react-pdf
+  // Arabisch (Kundennamen, Positionen …): Thmanyah Sans, Richtung/Verbindung macht react-pdf
   Font.register({
     family: "Arabic",
     fonts: [
-      { src: path.join(ASSETS, "tajawal-400.ttf"), fontWeight: 400 },
-      { src: path.join(ASSETS, "tajawal-500.ttf"), fontWeight: 500 },
-      { src: path.join(ASSETS, "tajawal-700.ttf"), fontWeight: 600 },
-      { src: path.join(ASSETS, "tajawal-700.ttf"), fontWeight: 700 },
+      { src: path.join(ASSETS, "thmanyah-sans-400.otf"), fontWeight: 400 },
+      { src: path.join(ASSETS, "thmanyah-sans-500.otf"), fontWeight: 500 },
+      { src: path.join(ASSETS, "thmanyah-sans-700.otf"), fontWeight: 600 },
+      { src: path.join(ASSETS, "thmanyah-sans-700.otf"), fontWeight: 700 },
     ],
   });
   Font.registerHyphenationCallback((word) => [word]);
