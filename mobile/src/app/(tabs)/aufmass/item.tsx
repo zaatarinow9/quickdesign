@@ -111,12 +111,18 @@ export default function MeasureItemForm() {
       <Section>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
           <View style={{ flex: 1, gap: 6 }}>
-            <Txt v="label" color={c.text2}>{t.measure.width} (cm)</Txt>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Icon name="swap-horizontal" size={18} color={tone.magenta} />
+              <Txt v="label" color={c.text2}>{t.measure.width} (cm)</Txt>
+            </View>
             <Field value={width} onChangeText={setWidth} placeholder="0" keyboard="decimal-pad" style={{ fontSize: 26, fontFamily: font.bold, height: 64, textAlign: "center" }} />
           </View>
           <Txt v="title" color={c.text3} style={{ paddingBottom: 16 }}>×</Txt>
           <View style={{ flex: 1, gap: 6 }}>
-            <Txt v="label" color={c.text2}>{t.measure.height} (cm)</Txt>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Icon name="swap-vertical" size={18} color={tone.magenta} />
+              <Txt v="label" color={c.text2}>{t.measure.height} (cm)</Txt>
+            </View>
             <Field value={height} onChangeText={setHeight} placeholder="0" keyboard="decimal-pad" style={{ fontSize: 26, fontFamily: font.bold, height: 64, textAlign: "center" }} />
           </View>
         </View>

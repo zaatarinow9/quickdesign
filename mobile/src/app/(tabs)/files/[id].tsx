@@ -80,7 +80,7 @@ export default function FileDetail() {
           <Select icon="flag" label={t.common.changeStatus} value={st(x.status)} tone={fileTone[x.status]} onPress={() => pick(t.common.changeStatus, fileStatuses.map((s) => ({ value: s, label: st(s) })), t.common.cancel, (s) => patch({ status: s }))} />
           <Select icon="person" label={t.file.assignedTo} value={assigned ?? t.file.nobody} tone="blue" onPress={() => pick(t.file.assign, [{ value: "", label: t.file.nobody }, ...data.team.map((m) => ({ value: m.email, label: m.name }))], t.common.cancel, (v) => patch({ assigned_to: v || null }))} />
           {data.url ? <Item icon="open-outline" tone="green" title={t.file.open} onPress={() => WebBrowser.openBrowserAsync(data.url!)} /> : null}
-          {x.project_id ? <Item icon="calendar" tone="violet" title={t.project.title} onPress={() => router.push(`/work/${x.project_id}`)} /> : null}
+          {x.project_id ? <Item icon="calendar" tone="violet" title={t.project.title} onPress={() => router.push(`/auftrag/${x.project_id}`)} /> : null}
         </List>
       </Section>
 

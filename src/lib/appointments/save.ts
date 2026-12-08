@@ -82,3 +82,23 @@ export async function removeAppointment(id: string) {
   const { error } = await db().from("appointments").delete().eq("id", id);
   return error ? { error: "Löschen fehlgeschlagen." } : { ok: true };
 }
+
+/** Montage: Mitnehmen-Liste speichern */
+export async function savePacklist(id: string, raw: unknown, actor: string) {
+  const { parsePacklist } = await import("./shared");
+  const list = parsePacklist(raw);
+  if (!z.uuid().safeParse(id).success || !list) return { error: "Ungültig." };
+  const { error } = await db().from("appointments").update({ packlist: list, updated_by: actor.toLowerCase() }).eq("id", id);
+  return error ? { error: "Speichern fehlgeschlagen." } : { ok: true, packlist: list };
+}
+
+/** Montage abschließen: Fotos, Unterschrift, Notiz → Status „erledigt“ */
+export async function completeAppointment(id: string, raw: Record<string, unknown>, actor: string) {
+  if (!z.uuid().safeParse(id).success) return { error: "Ungültig." };
+  const photos = Array.isArray(raw.photos) ? raw.photos.filter((p): p is string => typeof p === "string" && z.uuid().safeParse(p).success).slice(0, 20) : [];
+  const sig = typeof raw.signature === "string" && /^[MLQCZ0-9.,\s-]+$/i.test(raw.signature) ? raw.signature.slice(0, 60000) : null;
+  const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
+  const completion = { at: new Date().toISOString(), by: actor.toLowerCase(), photos, signature: sig, signedBy: str(raw.signedBy, 120), note: str(raw.note, 2000) };
+  const { error } = await db().from("appointments").update({ completion, status: "erledigt", updated_by: actor.toLowerCase() }).eq("id", id);
+  return error ? { error: "Speichern fehlgeschlagen." } : { ok: true };
+}

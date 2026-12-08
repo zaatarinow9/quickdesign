@@ -22,7 +22,7 @@ export default function Measurement() {
   useEffect(() => {
     if (add === "1" && !opened.current) {
       opened.current = true;
-      router.push({ pathname: "/customers/measure/item", params: { m: id } });
+      router.push({ pathname: "/aufmass/item", params: { m: id } });
     }
   }, [add, id]);
 
@@ -60,7 +60,7 @@ export default function Measurement() {
       />
       <Actions
         items={[
-          { icon: "camera", label: t.measure.addItem, onPress: () => router.push({ pathname: "/customers/measure/item", params: { m: id } }), tone: "magenta" },
+          { icon: "camera", label: t.measure.addItem, onPress: () => router.push({ pathname: "/aufmass/item", params: { m: id } }), tone: "magenta" },
           ...(cust ? [{ icon: "person" as const, label: t.customer.title, onPress: () => router.push(`/customers/${cust.id}`), tone: "blue" as const }] : []),
           ...(address ? [{ icon: "map" as const, label: t.common.navigate, onPress: () => openUrl(`https://maps.apple.com/?q=${encodeURIComponent(address)}`), tone: "violet" as const }] : []),
         ]}
@@ -70,7 +70,7 @@ export default function Measurement() {
         {data.items.length ? (
           <View style={{ gap: 12 }}>
             {data.items.map((i) => (
-              <Pressable key={i.id} onPress={() => router.push({ pathname: "/customers/measure/item", params: { m: id, item: i.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
+              <Pressable key={i.id} onPress={() => router.push({ pathname: "/aufmass/item", params: { m: id, item: i.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
                 <Card padded={false} style={{ flexDirection: "row", overflow: "hidden" }}>
                   {i.photo_url ? (
                     <Image source={{ uri: i.photo_url }} style={{ width: 104, height: 104 }} contentFit="cover" transition={150} />
@@ -84,9 +84,17 @@ export default function Measurement() {
                       #{i.position}
                     </Txt>
                     <Txt v="bodyStrong" lines={1}>{i.label || t.measure.editItem}</Txt>
-                    <Txt v="heading" style={{ fontVariant: ["tabular-nums"] }}>
-                      {cm(i.width_cm)} × {cm(i.height_cm)} cm{i.quantity > 1 ? `  ·  ${i.quantity}×` : ""}
-                    </Txt>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                        <Icon name="swap-horizontal" size={15} color={c.text2} />
+                        <Txt v="heading" style={{ fontVariant: ["tabular-nums"] }}>{cm(i.width_cm)}</Txt>
+                      </View>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                        <Icon name="swap-vertical" size={15} color={c.text2} />
+                        <Txt v="heading" style={{ fontVariant: ["tabular-nums"] }}>{cm(i.height_cm)}</Txt>
+                      </View>
+                      <Txt v="meta">cm{i.quantity > 1 ? `  ·  ${i.quantity}×` : ""}</Txt>
+                    </View>
                     <Txt v="meta" lines={1}>{[m2(area(i)), i.material].filter(Boolean).join(" · ") || " "}</Txt>
                   </View>
                 </Card>
@@ -109,7 +117,7 @@ export default function Measurement() {
       ) : null}
 
       <View style={{ paddingHorizontal: space.page, marginTop: 26, gap: 10 }}>
-        <Button label={t.measure.addItem} icon="camera" kind="accent" onPress={() => router.push({ pathname: "/customers/measure/item", params: { m: id } })} />
+        <Button label={t.measure.addItem} icon="camera" kind="accent" onPress={() => router.push({ pathname: "/aufmass/item", params: { m: id } })} />
         <Button label={done ? t.measure.reopen : t.measure.markDone} icon={done ? "refresh" : "checkmark-done"} kind="secondary" onPress={() => void setStatus(done ? "offen" : "fertig")} />
       </View>
       <View style={{ height: radius.lg }} />

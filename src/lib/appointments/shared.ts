@@ -41,11 +41,40 @@ export type Appointment = {
   notes: string | null;
   status: AppointmentStatus;
   project_id: string | null;
+  packlist?: PackItem[];
+  completion?: Completion | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
   customer?: { id: string; name: string; company_name: string | null; phone: string | null } | null;
 };
+
+/** Montage: was mitgenommen wird (für den Kunden oder Werkzeug/Material) */
+export type PackItem = { id: string; name: string; qty: string | null; group: "kunde" | "werkzeug"; icon: string | null; done: boolean };
+/** Montage-Abschluss: Fotos (Datei-IDs), Unterschrift (SVG-Pfad), übergeben */
+export type Completion = { at: string; by: string; photos: string[]; signature: string | null; signedBy: string | null; note: string | null };
+
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** Liste aus der App prüfen und begrenzen */
+export function parsePacklist(v: unknown): PackItem[] | null {
+  if (!Array.isArray(v) || v.length > 80) return null;
+  const out: PackItem[] = [];
+  for (const raw of v) {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Record<string, unknown>;
+    const name = clean(r.name, 80);
+    if (!name) continue;
+    out.push({
+      id: clean(r.id, 40) || Math.random().toString(36).slice(2, 10),
+      name,
+      qty: clean(r.qty, 40) || null,
+      group: r.group === "werkzeug" ? "werkzeug" : "kunde",
+      icon: clean(r.icon, 40) || null,
+      done: r.done === true,
+    });
+  }
+  return out;
+}
 
 /** Eintrag im Kalender: eigener Termin oder Termin aus einem Auftrag (nur lesen) */
 export type CalendarItem =

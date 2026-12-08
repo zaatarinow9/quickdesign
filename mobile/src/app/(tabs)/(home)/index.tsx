@@ -1,156 +1,224 @@
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Text, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useApi } from "@/lib/api";
+import { api, useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmt, useT } from "@/lib/i18n";
-import { brand, inquiryTone, projectTone, radius, shopTone, space } from "@/lib/theme";
-import { Chip, Empty, ErrorView, Icon, Item, Kpi, List, Loading, Page, Section, Txt, typeIcon } from "@/components/ui";
+import { brand, font, radius, space, useColors } from "@/lib/theme";
+import { apptPhone, apptWho, kindStyle, localDate, localTime, mapsUrl, todayLocal, type CalItem } from "@/lib/appointments";
+import { Card, FadeIn, haptic, Icon, Item, List, Page, Press, Section, Txt, type IconName } from "@/components/ui";
 import { Notes } from "@/components/notes";
+import { call, openUrl } from "@/components/contact";
 
-type Dash = {
-  date: string;
-  counts: { newInquiries: number; openShop: number; activeFiles: number; myFiles: number; todayTasks: number };
-  today: { id: string; number: string; title: string; customer: string; status: string; type: string | null; time: string | null; city: string | null }[];
-  recentInquiries: { id: string; reference: string; name: string; company_name: string | null; message: string; status: string; created_at: string }[];
-  recentShop: { id: string; number: string | null; name: string | null; amount_total: number; status: string; created_at: string }[];
-  sales: { today: number; month: number } | null;
-};
+type TimeEntry = { id: string; started_at: string; paused_at: string | null; paused_seconds: number | null } | null;
+type Stats = { week: { total: number; done: number } };
+type Dash = { counts: { newInquiries: number } };
 
+const hm = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 
+/** Heute: nächster Termin groß, Schnellzugriffe, Rest des Tages, Stempeluhr, Merkzettel */
 export default function Home() {
   const { t, lang, rtl } = useT();
   const f = fmt(lang);
+  const c = useColors();
   const { state, refreshMe } = useAuth();
   const me = state.status === "ready" ? state.me : null;
   const unread = state.status === "ready" ? state.unread : 0;
-  const { data, error, loading, refreshing, refresh, reload } = useApi<Dash>("/dashboard");
   const first = (me?.name || me?.email || "").split(/[\s@]/)[0];
+  const appts = useApi<{ items: CalItem[] }>("/appointments?days=7&wer=mich");
+  const stats = useApi<Stats>(me?.full ? "/stats" : null);
+  const dash = useApi<Dash>("/dashboard");
+  const clock = useApi<{ entry: TimeEntry }>("/time");
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const iv = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(iv);
+  }, []);
+
+  const today = todayLocal();
+  const upcoming = (appts.data?.items ?? []).filter((it) => new Date(it.item.ends_at).getTime() > now && !(it.source === "termin" && ["abgesagt", "erledigt"].includes(it.item.status)));
+  const next = upcoming[0];
+  const laterToday = upcoming.slice(1).filter((it) => localDate(it.item.starts_at) === today);
+
+  const openItem = (it: CalItem) => {
+    if (it.source === "auftrag") return router.push(`/auftrag/${it.item.id}`);
+    router.push(it.item.kind === "montage" ? `/montage/${it.item.id}` : `/termin/${it.item.id}`);
+  };
+
+  const entry = clock.data?.entry ?? null;
+  const worked = entry ? Math.max(0, Math.floor((now - Date.parse(entry.started_at)) / 1000) - (entry.paused_seconds ?? 0) - (entry.paused_at ? Math.floor((now - Date.parse(entry.paused_at)) / 1000) : 0)) : 0;
+  const stamp = async (action: "start" | "pause" | "resume" | "stop") => {
+    try {
+      const r = await api<{ entry: TimeEntry; seconds?: number }>("/time", { method: "POST", body: { action } });
+      clock.setData({ entry: r.entry });
+      haptic.success();
+      if (action === "stop" && r.seconds != null) Alert.alert(t.x.home.stopped(hm(r.seconds)));
+    } catch {
+      haptic.error();
+      Alert.alert(t.common.error);
+    }
+  };
+
+  const tiles: { icon: IconName; label: string; color: string; onPress: () => void }[] = [
+    { icon: "resize", label: t.x.tabs.aufmass, color: brand.magenta, onPress: () => router.push("/aufmass/new") },
+    { icon: "calendar", label: t.x.tabs.termine, color: "#1572a8", onPress: () => router.navigate("/termine") },
+    { icon: "construct", label: t.x.tabs.montage, color: "#6741c9", onPress: () => router.navigate("/montage") },
+    { icon: "people", label: t.x.home.customers, color: "#18794e", onPress: () => router.push("/customers") },
+  ];
+
+  const n = next ? Math.round((new Date(next.item.starts_at).getTime() - now) / 60000) : 0;
+  const nextTermin = next?.source === "termin" ? next.item : null;
+  const phone = nextTermin ? apptPhone(nextTermin) : null;
+  const place = nextTermin?.location ?? null;
 
   return (
     <Page
+      title={`${t.x.home.hello}${first ? ` ${first}` : ""}`}
+      subtitle={f.weekday(today)}
+      profile
       actions={[{ icon: "notifications-outline", onPress: () => router.push("/notifications"), badge: unread }]}
-      refreshing={refreshing}
+      refreshing={appts.refreshing}
       onRefresh={() => {
-        void refresh();
+        void appts.refresh();
+        void clock.reload();
+        void stats.reload();
+        void dash.reload();
         void refreshMe();
       }}
     >
-      {/* Begrüßung mit Tagesüberblick */}
-      <View style={{ paddingHorizontal: space.page, marginTop: 8 }}>
-        <LinearGradient colors={["#1A1C22", "#111317"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.xl, padding: 20, overflow: "hidden" }}>
-          <View style={{ position: "absolute", top: -40, [rtl ? "left" : "right"]: -30, width: 160, height: 160, borderRadius: 80, backgroundColor: `${brand.magenta}33` }} />
-          <View style={{ position: "absolute", bottom: -50, [rtl ? "left" : "right"]: 50, width: 120, height: 120, borderRadius: 60, backgroundColor: `${brand.cyan}26` }} />
-          <Txt v="meta" color="#ffffffa6">{data ? f.weekday(data.date) : " "}</Txt>
-          <Txt v="display" color="#fff" style={{ marginTop: 2 }}>
-            {t.home.hello}
-            {first ? `, ${first}` : ""}
-          </Txt>
-          <View style={{ flexDirection: "row", gap: 18, marginTop: 16 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-              <Icon name="calendar" size={16} color={brand.cyan} />
-              <Txt v="label" color="#fff">{data?.counts.todayTasks ?? "–"} {t.home.todayPlan}</Txt>
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-              <Icon name="mail-unread" size={16} color={brand.magenta} />
-              <Txt v="label" color="#fff">{data?.counts.newInquiries ?? "–"} {t.home.newInquiries}</Txt>
-            </View>
+      {/* Stempeluhr */}
+      <FadeIn index={0} style={{ paddingHorizontal: space.page, marginTop: 12 }}>
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: entry ? (entry.paused_at ? brand.amber : brand.green) : c.text3, marginHorizontal: 3 }} />
+          <View style={{ flex: 1 }}>
+            <Txt v="bodyStrong">{entry ? (entry.paused_at ? t.x.home.onPause : t.x.home.clockedIn) : t.x.home.clockIn}</Txt>
+            {entry ? <Txt v="meta">{`${t.x.home.since} ${localTime(entry.started_at)} · ${hm(worked)} Std.`}</Txt> : null}
           </View>
-          {/* CMYK-Akzent */}
-          <View style={{ flexDirection: "row", gap: 4, marginTop: 18 }}>
-            {[brand.cyan, brand.magenta, brand.yellow, "#ffffff"].map((col) => <View key={col} style={{ width: 18, height: 3, borderRadius: 2, backgroundColor: col }} />)}
-          </View>
-        </LinearGradient>
-      </View>
+          {entry ? (
+            <>
+              <Press onPress={() => void stamp(entry.paused_at ? "resume" : "pause")} style={{ height: 36, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.fill, justifyContent: "center" }}>
+                <Txt v="label">{entry.paused_at ? t.x.home.resume : t.x.home.pause}</Txt>
+              </Press>
+              <Press onPress={() => Alert.alert(t.x.home.stop, undefined, [{ text: t.common.cancel, style: "cancel" }, { text: t.x.home.stop, onPress: () => void stamp("stop") }])} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: `${brand.red}18`, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="stop" size={16} color={brand.red} />
+              </Press>
+            </>
+          ) : (
+            <Press onPress={() => void stamp("start")} style={{ height: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: brand.green, justifyContent: "center" }}>
+              <Txt v="label" color="#fff">{t.x.home.clockIn}</Txt>
+            </Press>
+          )}
+        </Card>
+      </FadeIn>
 
-      {/* Merkzettel: schnell etwas notieren, abhaken */}
-      <View style={{ paddingHorizontal: space.page, marginTop: 14 }}>
-        <Notes compact />
-      </View>
+      {/* Als Nächstes */}
+      <FadeIn index={1} style={{ paddingHorizontal: space.page, marginTop: 22 }}>
+        <Txt v="heading" style={{ marginBottom: 10 }}>{t.x.home.next}</Txt>
+        {next ? (
+          <Press onPress={() => openItem(next)}>
+            <LinearGradient colors={["#1C1D22", "#111113"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 26, padding: 20, overflow: "hidden", borderCurve: "continuous" }}>
+              <View style={{ position: "absolute", top: -50, [rtl ? "left" : "right"]: -40, width: 170, height: 170, borderRadius: 85, backgroundColor: `${brand.magenta}30` }} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={{ backgroundColor: brand.magenta, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+                  <Text style={{ color: "#fff", fontFamily: font.semibold, fontSize: 12 }}>{localDate(next.item.starts_at) === today ? t.x.home.inMin(n) : f.weekday(localDate(next.item.starts_at))}</Text>
+                </View>
+                <Txt v="meta" color="#ffffffbb">{`${localTime(next.item.starts_at)} – ${localTime(next.item.ends_at)}`}</Txt>
+                <View style={{ flex: 1 }} />
+                <Icon name="notifications-outline" size={14} color="#ffffffaa" />
+                <Txt v="caption" color="#ffffffaa">{t.x.home.remind}</Txt>
+              </View>
+              <Txt v="title" color="#fff" lines={2} style={{ marginTop: 12 }}>{next.source === "termin" ? next.item.title || t.appt.kinds[next.item.kind] : next.item.title}</Txt>
+              <Txt v="body" color="#ffffffbb" lines={1}>{[next.source === "termin" ? apptWho(next.item) : next.item.who, place].filter(Boolean).join(" · ")}</Txt>
+              {phone || place ? (
+                <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
+                  {place ? (
+                    <Press onPress={() => openUrl(mapsUrl(place))} style={{ flex: 1, height: 48, borderRadius: 15, backgroundColor: "#fff", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                      <Icon name="navigate" size={18} color="#111113" />
+                      <Txt v="bodyStrong" color="#111113">{t.x.home.drive}</Txt>
+                    </Press>
+                  ) : null}
+                  {phone ? (
+                    <Press onPress={() => call(phone)} style={{ flex: 1, height: 48, borderRadius: 15, backgroundColor: "rgba(255,255,255,.14)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                      <Icon name="call" size={18} color="#fff" />
+                      <Txt v="bodyStrong" color="#fff">{t.x.home.call}</Txt>
+                    </Press>
+                  ) : null}
+                </View>
+              ) : null}
+            </LinearGradient>
+          </Press>
+        ) : (
+          <Card style={{ alignItems: "center", paddingVertical: 26, gap: 6 }}>
+            <Icon name="sunny-outline" size={28} color={brand.amber} />
+            <Txt v="bodyStrong">{t.x.home.nothing}</Txt>
+            <Txt v="meta" center>{t.x.home.nothingHint}</Txt>
+          </Card>
+        )}
+      </FadeIn>
 
-      {loading ? <Loading /> : error && !data ? <ErrorView code={error} onRetry={reload} /> : data ? (
-        <>
-          <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: space.page, marginTop: 14 }}>
-            <Kpi label={t.home.newInquiries} value={data.counts.newInquiries} icon="mail-unread" tone="magenta" onPress={() => router.push("/inquiries")} />
-            <Kpi label={t.home.activeFiles} value={data.counts.activeFiles} icon="print" tone="amber" onPress={() => router.push("/files")} />
-          </View>
-          <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: space.page, marginTop: 12 }}>
-            <Kpi label={t.home.openShop} value={data.counts.openShop} icon="bag-handle" tone="violet" onPress={() => router.push("/more/shop")} />
-            <Kpi label={t.home.myFiles} value={data.counts.myFiles} icon="person-circle" tone="blue" onPress={() => router.push({ pathname: "/files", params: { mine: "1" } })} />
-          </View>
-          {data.sales ? (
-            <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: space.page, marginTop: 12 }}>
-              <Kpi label={t.home.salesToday} value={f.centsShort(data.sales.today)} icon="trending-up" tone="green" />
-              <Kpi label={t.home.salesMonth} value={f.centsShort(data.sales.month)} icon="stats-chart" tone="green" />
+      {/* Schnellzugriffe */}
+      <FadeIn index={2} style={{ flexDirection: "row", gap: 9, paddingHorizontal: space.page, marginTop: 14 }}>
+        {tiles.map((x) => (
+          <Press key={x.label} onPress={x.onPress} style={{ flex: 1, height: 92, borderRadius: radius.lg, backgroundColor: c.card, alignItems: "center", justifyContent: "center", gap: 8, borderCurve: "continuous" }}>
+            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: `${x.color}18`, alignItems: "center", justifyContent: "center" }}>
+              <Icon name={x.icon} size={21} color={x.color} />
             </View>
-          ) : null}
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.semibold, fontSize: 13, color: c.text }}>{x.label}</Text>
+          </Press>
+        ))}
+      </FadeIn>
 
-          <Section title={t.home.todayPlan} action={{ label: t.common.seeAll, onPress: () => router.push("/work") }}>
-            {data.today.length ? (
-              <List>
-                {data.today.map((p) => (
+      {/* Später heute */}
+      {laterToday.length ? (
+        <FadeIn index={3}>
+          <Section title={t.x.home.later} action={{ label: t.common.seeAll, onPress: () => router.navigate("/termine") }}>
+            <List>
+              {laterToday.map((it) => {
+                const kind = it.source === "termin" ? it.item.kind : "montage";
+                const k = kindStyle[kind as keyof typeof kindStyle] ?? kindStyle.sonstiges;
+                return (
                   <Item
-                    key={p.id}
-                    icon={typeIcon(p.type)}
-                    tone="blue"
-                    title={p.title}
-                    subtitle={[p.customer, p.city].filter(Boolean).join(" · ")}
-                    meta={p.time ?? undefined}
-                    trailing={<Chip label={t.project.status[p.status as keyof typeof t.project.status] ?? p.status} tone={projectTone[p.status]} />}
-                    onPress={() => router.push(`/work/${p.id}`)}
-                    chevron={false}
+                    key={`${it.source}-${it.item.id}`}
+                    icon={k.icon}
+                    title={it.item.title}
+                    subtitle={it.source === "termin" ? apptWho(it.item) : it.item.who}
+                    value={localTime(it.item.starts_at)}
+                    onPress={() => openItem(it)}
                   />
-                ))}
-              </List>
-            ) : (
-              <List>
-                <Item icon="sunny" tone="amber" title={t.home.nothingToday} />
-              </List>
-            )}
+                );
+              })}
+            </List>
           </Section>
-
-          <Section title={t.home.recentInquiries} action={{ label: t.common.seeAll, onPress: () => router.push("/inquiries") }}>
-            {data.recentInquiries.length ? (
-              <List>
-                {data.recentInquiries.map((q) => (
-                  <Item
-                    key={q.id}
-                    initials={q.name.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase()}
-                    tone={inquiryTone[q.status]}
-                    title={q.company_name || q.name}
-                    subtitle={q.message.replace(/\s+/g, " ")}
-                    meta={`${q.reference} · ${f.relative(q.created_at)}`}
-                    trailing={<Chip label={t.inquiry.status[q.status as keyof typeof t.inquiry.status] ?? q.status} tone={inquiryTone[q.status]} />}
-                    onPress={() => router.push(`/inquiries/${q.id}`)}
-                    chevron={false}
-                  />
-                ))}
-              </List>
-            ) : (
-              <Empty text={t.common.empty} />
-            )}
-          </Section>
-
-          {data.recentShop.length ? (
-            <Section title={t.home.recentShop} action={{ label: t.common.seeAll, onPress: () => router.push("/more/shop") }}>
-              <List>
-                {data.recentShop.map((o) => (
-                  <Item
-                    key={o.id}
-                    icon="bag-handle"
-                    tone={shopTone[o.status]}
-                    title={o.name ?? "–"}
-                    subtitle={`${o.number ?? ""} · ${f.relative(o.created_at)}`}
-                    value={f.cents(o.amount_total)}
-                    onPress={() => router.push(`/more/shop/${o.id}`)}
-                    chevron={false}
-                  />
-                ))}
-              </List>
-            </Section>
-          ) : null}
-        </>
+        </FadeIn>
       ) : null}
+
+      {/* Neue Anfragen */}
+      {dash.data?.counts.newInquiries ? (
+        <FadeIn index={4}>
+          <Section>
+            <List>
+              <Item icon="mail-unread" tone="magenta" title={`${dash.data.counts.newInquiries} ${t.home.newInquiries}`} onPress={() => router.push("/inquiries")} />
+            </List>
+          </Section>
+        </FadeIn>
+      ) : null}
+
+      {/* Übersicht (Chef/Admin) */}
+      {me?.full && stats.data ? (
+        <FadeIn index={5}>
+          <Section>
+            <List>
+              <Item icon="stats-chart" tone="magenta" title={t.x.home.week} subtitle={t.x.home.weekText(stats.data.week.total, stats.data.week.done)} onPress={() => router.push("/uebersicht")} />
+            </List>
+          </Section>
+        </FadeIn>
+      ) : null}
+
+      {/* Merkzettel */}
+      <FadeIn index={6} style={{ paddingHorizontal: space.page, marginTop: 26 }}>
+        <Notes compact />
+      </FadeIn>
     </Page>
   );
 }

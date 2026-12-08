@@ -56,7 +56,7 @@ export function Agenda() {
                 return (
                   <Pressable
                     key={`${it.source}-${it.item.id}`}
-                    onPress={() => router.push(termin ? `/work/termin/${it.item.id}` : `/work/${it.item.id}`)}
+                    onPress={() => router.push(termin ? `/termin/${it.item.id}` : `/auftrag/${it.item.id}`)}
                     style={({ pressed }) => ({ flexDirection: "row", gap: 12, padding: 14, opacity: pressed ? 0.6 : off ? 0.5 : 1 })}
                   >
                     <View style={{ width: 54 }}>

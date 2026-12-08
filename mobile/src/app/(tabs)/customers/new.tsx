@@ -19,7 +19,7 @@ export default function NewCustomer() {
     try {
       const r = await api<{ id: string }>("/customers", { method: "POST", body: { ...f, name: f.name.trim() || f.company.trim() } });
       haptic.success();
-      if (then === "measure") router.replace({ pathname: "/customers/measure/new", params: { customer: r.id } });
+      if (then === "measure") router.replace({ pathname: "/aufmass/new", params: { customer: r.id } });
       else router.replace(`/customers/${r.id}`);
     } catch (e) {
       haptic.error();

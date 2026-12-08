@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, useApi } from "@/lib/api";
@@ -15,8 +15,13 @@ export default function AppointmentDetail() {
   const c = useColors();
   const { data, error, loading, reload } = useApi<{ item: Appt; team: Member[] }>(`/appointments/${id}`);
   const [busy, setBusy] = useState<ApptStatus | null>(null);
+  // Montagen haben eine eigene Seite (Mitnehmen, Abschluss)
+  const isMontage = data?.item.kind === "montage";
+  useEffect(() => {
+    if (isMontage) router.replace(`/montage/${id}`);
+  }, [isMontage, id]);
 
-  if (loading) return <Page back><Loading /></Page>;
+  if (loading || isMontage) return <Page back><Loading /></Page>;
   if (error || !data) return <Page back><ErrorView code={error ?? "error"} onRetry={reload} /></Page>;
   const a = data.item;
   const k = kindStyle[a.kind] ?? kindStyle.sonstiges;
@@ -58,7 +63,7 @@ export default function AppointmentDetail() {
   const actions = [
     ...(phone ? [{ icon: "call" as const, label: t.common.call, onPress: () => call(phone), tone: "green" as const }, { icon: "logo-whatsapp" as const, label: t.common.whatsapp, onPress: () => whatsapp(phone), tone: "green" as const }] : []),
     ...(a.location ? [{ icon: "navigate" as const, label: t.common.navigate, onPress: () => openUrl(`https://maps.apple.com/?q=${encodeURIComponent(a.location!)}`), tone: "blue" as const }] : []),
-    { icon: "create-outline" as const, label: t.appt.edit, onPress: () => router.push({ pathname: "/work/termin-neu", params: { id: a.id } }), tone: "violet" as const },
+    { icon: "create-outline" as const, label: t.appt.edit, onPress: () => router.push({ pathname: "/termin-neu", params: { id: a.id } }), tone: "violet" as const },
   ];
 
   return (

@@ -28,7 +28,7 @@ export default function More() {
         <List>
           <Item icon="checkmark-done-circle" tone="amber" title={t.more.notes} onPress={() => router.push("/notes")} />
           <Item icon="mail-unread" tone="magenta" title={t.more.inquiries} onPress={() => router.push("/inquiries")} />
-          <Item icon="resize" tone="blue" title={t.more.measures} onPress={() => router.push("/customers/measure")} />
+          <Item icon="resize" tone="blue" title={t.more.measures} onPress={() => router.push("/aufmass")} />
           <Item icon="bag-handle" tone="violet" title={t.more.shop} onPress={() => router.push("/more/shop")} />
           <Item icon="document-text" tone="amber" title={t.more.offers} onPress={() => router.push({ pathname: "/more/documents", params: { kind: "angebot" } })} />
           <Item icon="receipt" tone="green" title={t.more.invoices} onPress={() => router.push({ pathname: "/more/documents", params: { kind: "rechnung" } })} />

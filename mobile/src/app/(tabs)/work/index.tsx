@@ -28,7 +28,7 @@ export default function Work() {
   }
 
   return (
-    <Page title={filter === "termine" ? t.appt.title : t.project.title} refreshing={refreshing} onRefresh={refresh} actions={[{ icon: "add", onPress: () => router.push("/work/termin-neu") }]}>
+    <Page title={filter === "termine" ? t.appt.title : t.project.title} refreshing={refreshing} onRefresh={refresh} actions={[{ icon: "add", onPress: () => router.push("/termin-neu") }]}>
       {filter === "termine" ? null : <SearchBar value={q} onChange={setQ} placeholder={t.common.search} />}
       <Segments
         value={filter}
@@ -59,7 +59,7 @@ export default function Work() {
                   subtitle={[p.company_name || p.customer_name, p.site_city].filter(Boolean).join(" · ")}
                   meta={[p.appointment_time?.slice(0, 5), p.number].filter(Boolean).join(" · ")}
                   trailing={<Chip label={t.project.status[p.status as keyof typeof t.project.status] ?? p.status} tone={projectTone[p.status]} />}
-                  onPress={() => router.push(`/work/${p.id}`)}
+                  onPress={() => router.push(`/auftrag/${p.id}`)}
                   chevron={false}
                 />
               ))}

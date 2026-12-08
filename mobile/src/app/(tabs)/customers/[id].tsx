@@ -26,13 +26,13 @@ export default function Customer() {
   const x = data.item;
   const address = [x.street, [x.postal_code, x.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const name = x.company_name || x.name;
-  const plan = (kind: ApptKind) => router.push({ pathname: "/work/termin-neu", params: { customer: x.id, customerName: name, kind, location: address } });
+  const plan = (kind: ApptKind) => router.push({ pathname: "/termin-neu", params: { customer: x.id, customerName: name, kind, location: address } });
   return (
     <Page back>
       <Hero eyebrow={x.customer_number} title={x.company_name || x.name} subtitle={x.company_name ? x.name : null} chips={<Chip label={t.customer.kind[x.kind as "privat" | "firma"] ?? x.kind} tone="blue" />} />
       <Actions
         items={[
-          { icon: "resize", label: t.customer.newMeasure, onPress: () => router.push({ pathname: "/customers/measure/new", params: { customer: x.id } }), tone: "amber" },
+          { icon: "resize", label: t.customer.newMeasure, onPress: () => router.push({ pathname: "/aufmass/new", params: { customer: x.id } }), tone: "amber" },
           { icon: "calendar", label: t.customer.planAppt, onPress: () => plan("beratung"), tone: "blue" },
           { icon: "construct", label: t.customer.planMontage, onPress: () => plan("montage"), tone: "green" },
         ]}
@@ -65,16 +65,16 @@ export default function Customer() {
         <Section title={t.customer.upcoming}>
           <List>
             {data.appointments.map((a) => (
-              <Item key={a.id} icon={kindStyle[a.kind]?.icon ?? "calendar"} tone={a.kind === "montage" ? "green" : a.kind === "aufmass" ? "amber" : "blue"} title={a.title} subtitle={f.dateTime(a.starts_at)} onPress={() => router.push(`/work/termin/${a.id}`)} />
+              <Item key={a.id} icon={kindStyle[a.kind]?.icon ?? "calendar"} tone={a.kind === "montage" ? "green" : a.kind === "aufmass" ? "amber" : "blue"} title={a.title} subtitle={f.dateTime(a.starts_at)} onPress={() => router.push(`/termin/${a.id}`)} />
             ))}
           </List>
         </Section>
       ) : null}
-      <Section title={t.measure.list} action={{ label: `+ ${t.measure.new}`, onPress: () => router.push({ pathname: "/customers/measure/new", params: { customer: x.id } }) }}>
+      <Section title={t.measure.list} action={{ label: `+ ${t.measure.new}`, onPress: () => router.push({ pathname: "/aufmass/new", params: { customer: x.id } }) }}>
         {data.measurements?.length ? (
           <List>
             {data.measurements.map((m) => (
-              <Item key={m.id} icon="resize" tone={m.status === "fertig" ? "green" : "amber"} title={m.title} subtitle={`${m.number} · ${f.date(m.measured_at)}`} meta={`${m.count} ${t.measure.positions}`} trailing={<Chip label={t.measure.status[m.status] ?? m.status} tone={m.status === "fertig" ? "green" : "amber"} />} onPress={() => router.push(`/customers/measure/${m.id}`)} chevron={false} />
+              <Item key={m.id} icon="resize" tone={m.status === "fertig" ? "green" : "amber"} title={m.title} subtitle={`${m.number} · ${f.date(m.measured_at)}`} meta={`${m.count} ${t.measure.positions}`} trailing={<Chip label={t.measure.status[m.status] ?? m.status} tone={m.status === "fertig" ? "green" : "amber"} />} onPress={() => router.push(`/aufmass/${m.id}`)} chevron={false} />
             ))}
           </List>
         ) : (
@@ -87,7 +87,7 @@ export default function Customer() {
         <Section title={t.customer.projects}>
           <List>
             {data.projects.map((p) => (
-              <Item key={p.id} icon="calendar" tone="blue" title={p.title} subtitle={[p.number, p.appointment_date ? f.date(p.appointment_date) : null].filter(Boolean).join(" · ")} trailing={<Chip label={t.project.status[p.status as keyof typeof t.project.status] ?? p.status} tone={projectTone[p.status]} />} onPress={() => router.push(`/work/${p.id}`)} chevron={false} />
+              <Item key={p.id} icon="calendar" tone="blue" title={p.title} subtitle={[p.number, p.appointment_date ? f.date(p.appointment_date) : null].filter(Boolean).join(" · ")} trailing={<Chip label={t.project.status[p.status as keyof typeof t.project.status] ?? p.status} tone={projectTone[p.status]} />} onPress={() => router.push(`/auftrag/${p.id}`)} chevron={false} />
             ))}
           </List>
         </Section>

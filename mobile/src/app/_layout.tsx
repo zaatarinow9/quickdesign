@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, useRootNavigationState } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -8,6 +8,7 @@ import { useFonts, IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IB
 import { LangProvider, useT } from "@/lib/i18n";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { listenForTaps, registerPush } from "@/lib/push";
+import { scheduleReminders } from "@/lib/reminders";
 import { useColors } from "@/lib/theme";
 import { DEMO } from "@/lib/demo";
 import { LoginScreen, MfaScreen } from "@/components/login";
@@ -71,6 +72,20 @@ function SignedIn() {
   useEffect(() => {
     if (!DEMO) void registerPush(lang).catch(() => {});
   }, [lang]);
-  useEffect(() => (DEMO ? undefined : listenForTaps()), []);
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const nav = useRootNavigationState();
+  const ready = useRef(false);
+  const navReady = !!nav?.key;
+  useEffect(() => {
+    ready.current = navReady;
+  }, [navReady]);
+  useEffect(() => (DEMO ? undefined : listenForTaps(() => ready.current)), []);
+  // Erinnerungen vor eigenen Terminen auf dem Gerät planen
+  useEffect(() => {
+    if (!DEMO) void scheduleReminders().catch(() => {});
+  }, []);
+  return (
+    <Stack screenOptions={{ headerShown: false, animation: "default", gestureEnabled: true }}>
+      <Stack.Screen name="montage/mitnehmen/[id]" options={{ presentation: "formSheet", sheetAllowedDetents: [0.92], sheetGrabberVisible: true, sheetCornerRadius: 28 }} />
+    </Stack>
+  );
 }

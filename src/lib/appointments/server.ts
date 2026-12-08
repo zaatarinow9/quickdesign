@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/supabase/admin";
 import { addDays, berlinToIso, type Appointment, type CalendarItem } from "./shared";
 
-export const APPOINTMENT_COLS = "id, title, kind, starts_at, ends_at, staff, customer_id, contact_name, contact_phone, location, agenda, notes, status, project_id, created_by, created_at, updated_at, customer:customers(id, name, company_name, phone)";
+export const APPOINTMENT_COLS = "id, title, kind, starts_at, ends_at, staff, customer_id, contact_name, contact_phone, location, agenda, notes, status, project_id, packlist, completion, created_by, created_at, updated_at, customer:customers(id, name, company_name, phone)";
 
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 export const normalizeAppointment = (r: Record<string, unknown>) => ({ ...r, customer: one(r.customer as Appointment["customer"] | Appointment["customer"][]) }) as Appointment;

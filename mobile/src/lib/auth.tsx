@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 import { unregisterPush } from "./push";
 import { DEMO } from "./demo";
 
-export type Me = { email: string; name: string | null; role: "owner" | "admin" | "manager"; full: boolean };
+export type Me = { email: string; name: string | null; avatar?: string | null; role: "owner" | "admin" | "manager"; full: boolean };
 
 type State =
   | { status: "loading" }

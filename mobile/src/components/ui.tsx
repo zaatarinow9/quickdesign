@@ -3,6 +3,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { BlurView } from "expo-blur";
+import Animated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { font, radius, space, tone as tones, useColors, type Tone } from "@/lib/theme";
 
@@ -78,7 +82,10 @@ export function Txt({
 
 /* ------------------------------------------------------------------ Seite & Kopf */
 
-/** Seite mit eigener Kopfzeile: Titel, Zurück, Aktionen; Inhalt scrollt, Platz für die Tab-Leiste */
+/** Seite mit eigener Kopfzeile.
+ * Reiter-Startseiten: großer Titel links, Aktionen + Profilbild rechts.
+ * Unterseiten: Zurück + Aktionen oben, Titel darunter.
+ * Beim Scrollen erscheint oben eine Glasleiste mit kleinem Titel (wie iOS). */
 export function Page({
   title,
   subtitle,
@@ -87,46 +94,156 @@ export function Page({
   children,
   refreshing,
   onRefresh,
+  profile,
+  right,
 }: {
   title?: string;
   subtitle?: string;
   back?: boolean;
-  actions?: { icon: IconName; onPress: () => void; badge?: number; loading?: boolean }[];
+  actions?: { icon: IconName; onPress: () => void; badge?: number; loading?: boolean; accent?: boolean }[];
   children: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Profilbild oben rechts (Reiter-Startseiten) */
+  profile?: boolean;
+  /** eigener Inhalt rechts oben */
+  right?: React.ReactNode;
 }) {
   const c = useColors();
   const { rtl } = useT();
   const insets = useSafeAreaInsets();
-  const hasBar = back || !!actions?.length;
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    y.value = e.contentOffset.y;
+  });
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [10, 50], [0, 1], Extrapolation.CLAMP) }));
+  const smallTitle = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [40, 80], [0, 1], Extrapolation.CLAMP), transform: [{ translateY: interpolate(y.value, [40, 80], [6, 0], Extrapolation.CLAMP) }] }));
+  const bigTitle = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(y.value, [-120, 0], [1.08, 1], Extrapolation.CLAMP) }] }));
+  const root = !back;
+  const tools = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      {right}
+      {actions?.map((a) => <CircleButton key={a.icon} icon={a.icon} onPress={a.onPress} badge={a.badge} loading={a.loading} accent={a.accent} />)}
+      {profile ? <ProfileButton /> : null}
+    </View>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, direction: rtl ? "rtl" : "ltr" }}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: insets.top + (root ? 10 : 6), paddingBottom: TAB_BAR_SPACE + insets.bottom }}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.text2} /> : undefined}
+        decelerationRate={Platform.OS === "ios" ? "normal" : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.text2} progressViewOffset={insets.top} /> : undefined}
       >
-        {hasBar ? (
-          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.page - 4, height: 44 }}>
-            {back ? <CircleButton icon={rtl ? "chevron-forward" : "chevron-back"} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} /> : null}
-            <View style={{ flex: 1 }} />
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {actions?.map((a) => <CircleButton key={a.icon} icon={a.icon} onPress={a.onPress} badge={a.badge} loading={a.loading} />)}
+        {root ? (
+          title ? (
+            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10, paddingHorizontal: space.page, paddingTop: 8, paddingBottom: 4 }}>
+              <Animated.View style={[{ flex: 1, transformOrigin: rtl ? "right" : "left" }, bigTitle]}>
+                {subtitle ? <Txt v="meta">{subtitle}</Txt> : null}
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.bold, fontSize: 32, lineHeight: 42, color: c.text, letterSpacing: -0.5, textAlign: rtl ? "right" : "left" }}>{title}</Text>
+              </Animated.View>
+              <View style={{ paddingBottom: 6 }}>{tools}</View>
             </View>
-          </View>
-        ) : null}
-        {title ? (
-          <View style={{ paddingHorizontal: space.page, paddingTop: hasBar ? 8 : 12, paddingBottom: 4, gap: 2 }}>
-            {subtitle ? <Txt v="meta">{subtitle}</Txt> : null}
-            <Txt v="display">{title}</Txt>
-          </View>
-        ) : null}
+          ) : (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: space.page - 4, height: 44 }}>{tools}</View>
+          )
+        ) : (
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.page - 4, height: 44 }}>
+              <CircleButton icon={rtl ? "chevron-forward" : "chevron-back"} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+              <View style={{ flex: 1 }} />
+              {tools}
+            </View>
+            {title ? (
+              <View style={{ paddingHorizontal: space.page, paddingTop: 8, paddingBottom: 4, gap: 2 }}>
+                {subtitle ? <Txt v="meta">{subtitle}</Txt> : null}
+                <Txt v="display">{title}</Txt>
+              </View>
+            ) : null}
+          </>
+        )}
         {children}
-      </ScrollView>
+      </Animated.ScrollView>
+      {/* Glasleiste beim Scrollen */}
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + (title ? 44 : 0) }, barStyle]}>
+        <BlurView intensity={Platform.OS === "ios" ? 70 : 100} tint={c.dark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"} style={{ flex: 1, backgroundColor: Platform.OS === "ios" ? "transparent" : c.dark ? "rgba(11,12,14,.94)" : "rgba(244,243,240,.94)", borderBottomWidth: 0.5, borderBottomColor: c.line }}>
+          {title ? (
+            <Animated.View style={[{ position: "absolute", left: 60, right: 60, bottom: 0, height: 44, alignItems: "center", justifyContent: "center" }, smallTitle]}>
+              <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 17, color: c.text }}>{title}</Text>
+            </Animated.View>
+          ) : null}
+        </BlurView>
+      </Animated.View>
     </View>
+  );
+}
+
+/** Profilbild oben rechts → Profil & Einstellungen */
+export function ProfileButton({ size = 42 }: { size?: number }) {
+  const { state } = useAuth();
+  const me = state.status === "ready" ? state.me : null;
+  return (
+    <Pressable
+      onPress={() => {
+        tap();
+        router.push("/profil");
+      }}
+      hitSlop={6}
+      accessibilityLabel="Profil"
+      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}
+    >
+      <Avatar name={me?.name || me?.email || "?"} url={me?.avatar ?? null} size={size} ring />
+    </Pressable>
+  );
+}
+
+/** Rundes Profilbild – Foto oder Initialen */
+export function Avatar({ name, url, size = 40, ring, color = tones.magenta }: { name: string; url?: string | null; size?: number; ring?: boolean; color?: string }) {
+  const c = useColors();
+  const inner = url ? (
+    <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={150} />
+  ) : (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}22`, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color, fontFamily: font.bold, fontSize: size * 0.38 }}>{initials(name) || "?"}</Text>
+    </View>
+  );
+  if (!ring) return inner;
+  return <View style={{ padding: 2, borderRadius: size, borderWidth: 2, borderColor: color, backgroundColor: c.bg }}>{inner}</View>;
+}
+
+/** sanftes Einblenden von unten (gestaffelt über index) */
+export function FadeIn({ children, index = 0, style }: { children: React.ReactNode; index?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Animated.View entering={FadeInDown.duration(420).delay(Math.min(index, 8) * 55).springify().damping(18)} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Fläche, die beim Drücken leicht einsinkt */
+export function Press({ children, onPress, style, disabled }: { children: React.ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
+  const s = useSharedValue(1);
+  const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <Pressable
+      disabled={disabled || !onPress}
+      onPressIn={() => {
+        s.set(withSpring(0.96, { damping: 20, stiffness: 400 }));
+      }}
+      onPressOut={() => {
+        s.set(withSpring(1, { damping: 14, stiffness: 300 }));
+      }}
+      onPress={() => {
+        tap();
+        onPress?.();
+      }}
+    >
+      <Animated.View style={[style, a]}>{children}</Animated.View>
+    </Pressable>
   );
 }
 
@@ -138,7 +255,7 @@ export function shadow(dark: boolean, level: 1 | 2 = 1): ViewStyle {
   }) as ViewStyle;
 }
 
-export function CircleButton({ icon, onPress, badge, loading }: { icon: IconName; onPress: () => void; badge?: number; loading?: boolean }) {
+export function CircleButton({ icon, onPress, badge, loading, accent }: { icon: IconName; onPress: () => void; badge?: number; loading?: boolean; accent?: boolean }) {
   const c = useColors();
   return (
     <Pressable
@@ -147,9 +264,9 @@ export function CircleButton({ icon, onPress, badge, loading }: { icon: IconName
         onPress();
       }}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, backgroundColor: c.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1, ...shadow(c.dark) })}
+      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: 21, backgroundColor: accent ? tones.magenta : c.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }], ...(accent ? {} : shadow(c.dark)) })}
     >
-      {loading ? <ActivityIndicator size="small" color={c.text} /> : <Icon name={icon} size={20} color={c.text} />}
+      {loading ? <ActivityIndicator size="small" color={accent ? "#fff" : c.text} /> : <Icon name={icon} size={20} color={accent ? "#fff" : c.text} />}
       {badge ? (
         <View style={{ position: "absolute", top: -3, right: -3, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, backgroundColor: tones.magenta, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: c.bg }}>
           <Text style={{ color: "#fff", fontSize: 10, fontFamily: font.bold }}>{badge > 99 ? "99+" : badge}</Text>
@@ -225,7 +342,9 @@ export function Item({
   chevron = true,
   danger,
   lines = 1,
+  leading,
 }: {
+  leading?: React.ReactNode;
   icon?: IconName;
   tone?: Tone;
   initials?: string;
@@ -250,7 +369,7 @@ export function Item({
       }}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: pressed ? c.fill : "transparent" })}
     >
-      {icon || initials ? <Badge icon={icon} tone={tone} initials={initials} /> : null}
+      {leading ?? (icon || initials ? <Badge icon={icon} tone={tone} initials={initials} /> : null)}
       <View style={{ flex: 1, gap: 2 }}>
         <Txt v="bodyStrong" lines={lines} color={danger ? tones.red : undefined}>{title}</Txt>
         {subtitle ? <Txt v="meta" lines={2}>{subtitle}</Txt> : null}

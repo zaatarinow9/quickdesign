@@ -114,7 +114,7 @@ export default function AppointmentForm() {
         Alert.alert(t.appt.conflict, names);
       }
       if (id) router.back();
-      else router.replace(`/work/termin/${r.id}`);
+      else router.replace(`/termin/${r.id}`);
     } catch (e) {
       haptic.error();
       Alert.alert(t.common.error, e instanceof Error ? e.message : undefined);

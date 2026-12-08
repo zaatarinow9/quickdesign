@@ -18,7 +18,7 @@ export function useColors() {
   const dark = useColorScheme() === "dark";
   return dark
     ? { dark, bg: "#0B0C0E", card: "#16181C", raised: "#1E2025", text: "#F5F6F8", text2: "#A0A6B1", text3: "#5F6672", line: "#24272D", fill: "#1F2227", primary: "#F5F6F8", onPrimary: "#111317", tint: brand.magenta }
-    : { dark, bg: "#F4F5F7", card: "#FFFFFF", raised: "#FFFFFF", text: "#111317", text2: "#6B7280", text3: "#A3A9B4", line: "#EDEFF2", fill: "#F1F2F5", primary: "#111317", onPrimary: "#FFFFFF", tint: brand.magenta };
+    : { dark, bg: "#F4F3F0", card: "#FFFFFF", raised: "#FFFFFF", text: "#111113", text2: "#5F5D58", text3: "#A19E97", line: "#ECEAE5", fill: "#EFEDE8", primary: "#111317", onPrimary: "#FFFFFF", tint: brand.magenta };
 }
 export type Colors = ReturnType<typeof useColors>;
 

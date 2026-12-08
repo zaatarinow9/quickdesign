@@ -51,23 +51,45 @@ export function routeFor(link: string | null | undefined): string | null {
   if (!m) return null;
   const [, kind, id] = m;
   if (kind === "inquiries") return `/inquiries/${id}`;
-  if (kind === "projects") return `/work/${id}`;
-  if (kind === "appointments") return `/work/termin/${id}`;
-  if (kind === "tasks") return null;
+  if (kind === "projects") return `/auftrag/${id}`;
+  if (kind === "appointments") return `/termin/${id}`;
+  if (kind === "tasks") return `/aufgabe/${id}`;
   if (kind === "files") return `/files/${id}`;
   if (kind === "shop") return `/more/shop/${id}`;
   return `/more/documents/${id}`;
 }
 
-/** Tippen auf eine Benachrichtigung öffnet das passende Element */
-export function listenForTaps() {
+/** Ziel aus einer Benachrichtigung (Server-Push: data.link, lokale Erinnerung: data.route) */
+export function targetOf(r: Notifications.NotificationResponse | null | undefined): string | null {
+  const data = r?.notification.request.content.data as { link?: string; route?: string } | undefined;
+  if (data?.route && data.route.startsWith("/")) return data.route;
+  return routeFor(data?.link);
+}
+
+const handled = new Set<string>();
+/** Tippen auf eine Benachrichtigung öffnet das passende Element – auch beim Kaltstart (App war zu).
+ *  `ready` muss wahr sein, sobald die Navigation bereit ist. */
+export function listenForTaps(isReady: () => boolean) {
   const go = (r: Notifications.NotificationResponse | null) => {
-    const link = (r?.notification.request.content.data as { link?: string } | undefined)?.link;
-    const to = routeFor(link);
-    if (to) setTimeout(() => router.push(to as never), 50);
+    if (!r) return;
+    const key = r.notification.request.identifier + r.actionIdentifier;
+    if (handled.has(key)) return;
+    const to = targetOf(r);
+    if (!to) return;
+    handled.add(key);
+    let tries = 0;
+    const open = () => {
+      if (isReady() || tries > 40) {
+        router.push(to as never);
+        Notifications.clearLastNotificationResponse();
+      } else {
+        tries++;
+        setTimeout(open, 100);
+      }
+    };
+    setTimeout(open, 60);
   };
-  const last = Notifications.getLastNotificationResponse();
-  if (last) go(last);
+  go(Notifications.getLastNotificationResponse());
   const sub = Notifications.addNotificationResponseReceivedListener(go);
   return () => sub.remove();
 }

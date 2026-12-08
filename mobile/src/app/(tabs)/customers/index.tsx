@@ -15,7 +15,7 @@ export default function Customers() {
     <Page
       title={t.customer.title}
       actions={[
-        { icon: "resize-outline", onPress: () => router.push("/customers/measure") },
+        { icon: "resize-outline", onPress: () => router.push("/aufmass") },
         { icon: "person-add-outline", onPress: () => router.push("/customers/new") },
       ]}
       refreshing={refreshing}

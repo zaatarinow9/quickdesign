@@ -2,13 +2,16 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { View } from "react-native";
+import { Image } from "expo-image";
 import { api, useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { DEMO } from "@/lib/demo";
 import { fmt, useT } from "@/lib/i18n";
 import { routeFor } from "@/lib/push";
-import { brand, type Tone } from "@/lib/theme";
-import { Empty, ErrorView, Item, List, Loading, Page, Section, type IconName } from "@/components/ui";
+import { brand, tone as tones, useColors, type Tone } from "@/lib/theme";
+import { Empty, ErrorView, Icon, Item, List, Loading, Page, Section, type IconName } from "@/components/ui";
+
+const APP_ICON = require("../../../../assets/images/icon.png");
 
 type N = { id: number; category: string; title_de: string; body_de: string | null; title_ar: string; body_ar: string | null; link: string | null; created_at: string };
 const cat: Record<string, { icon: IconName; tone: Tone }> = {
@@ -39,14 +42,23 @@ export default function NotificationsScreen() {
   const fresh = data?.items.filter(isNew) ?? [];
   const old = data?.items.filter((n) => !isNew(n)) ?? [];
 
+  const c = useColors();
+  /** App-Symbol mit kleinem Kategorie-Abzeichen (wie die Mitteilung am iPhone) */
+  const logo = (m: { icon: IconName; tone: Tone }) => (
+    <View style={{ width: 42, height: 42 }}>
+      <Image source={APP_ICON} style={{ width: 42, height: 42, borderRadius: 11 }} />
+      <View style={{ position: "absolute", right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: tones[m.tone], borderWidth: 2, borderColor: c.card, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={m.icon} size={10} color="#fff" />
+      </View>
+    </View>
+  );
   const row = (n: N) => {
     const m = cat[n.category] ?? cat.system;
     const to = routeFor(n.link);
     return (
       <Item
         key={n.id}
-        icon={m.icon}
-        tone={m.tone}
+        leading={logo(m)}
         title={lang === "ar" ? n.title_ar : n.title_de}
         subtitle={lang === "ar" ? n.body_ar : n.body_de}
         meta={f.relative(n.created_at)}

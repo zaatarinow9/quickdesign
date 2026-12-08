@@ -32,6 +32,9 @@ export type Appt = {
   agenda: string | null;
   notes: string | null;
   status: ApptStatus;
+  project_id?: string | null;
+  packlist?: PackItem[];
+  completion?: { at: string; by: string; photos: string[]; signature: string | null; signedBy: string | null; note: string | null } | null;
   customer?: { id: string; name: string; company_name: string | null; phone: string | null } | null;
 };
 export type CalItem =
@@ -66,3 +69,41 @@ export const plusMin = (t: string, add: number) => {
   const v = Math.min(toMin(t) + add, 23 * 60 + 45);
   return `${pad(Math.floor(v / 60))}:${pad(v % 60)}`;
 };
+
+/** Montage: was mitgenommen wird */
+export type PackItem = { id: string; name: string; qty: string | null; group: "kunde" | "werkzeug"; icon: string | null; done: boolean };
+
+/** Vorlagen für „Mitnehmen“ (Schlüssel → Symbol, Farbe) */
+export const packCatalog: { key: string; icon: IconName; color: string; qty: number }[] = [
+  { key: "visitenkarten", icon: "card", color: "#1572a8", qty: 250 },
+  { key: "banner", icon: "flag", color: "#b35c00", qty: 1 },
+  { key: "aufkleber", icon: "pricetag", color: "#d6157c", qty: 10 },
+  { key: "schild", icon: "easel", color: "#6741c9", qty: 1 },
+  { key: "flyer", icon: "document-text", color: "#18794e", qty: 100 },
+  { key: "folie", icon: "albums", color: "#5f5d58", qty: 1 },
+  { key: "speisekarte", icon: "restaurant", color: "#946300", qty: 10 },
+  { key: "leuchtkasten", icon: "bulb", color: "#6741c9", qty: 1 },
+  { key: "rollup", icon: "tablet-portrait", color: "#1572a8", qty: 1 },
+  { key: "sonstiges", icon: "cube", color: "#5f5d58", qty: 1 },
+];
+export const toolCatalog: { key: string; icon: IconName }[] = [
+  { key: "bohrmaschine", icon: "hammer" },
+  { key: "duebel", icon: "construct" },
+  { key: "kabel", icon: "flash" },
+  { key: "leiter", icon: "reorder-four" },
+  { key: "silikon", icon: "color-fill" },
+  { key: "rakel", icon: "card-outline" },
+  { key: "cutter", icon: "cut" },
+  { key: "wasserwaage", icon: "remove-outline" },
+];
+export const packIcon = (p: PackItem): IconName => (packCatalog.find((c) => c.key === p.icon)?.icon ?? toolCatalog.find((c) => c.key === p.icon)?.icon ?? (p.group === "werkzeug" ? "construct" : "cube"));
+export const packColor = (p: PackItem) => packCatalog.find((c) => c.key === p.icon)?.color ?? "#6741c9";
+
+/** Erster Telefonkontakt und Adresse eines Termins */
+export const apptPhone = (a: Appt) => a.contact_phone || a.customer?.phone || null;
+export const mapsUrl = (q: string) => `https://maps.apple.com/?daddr=${encodeURIComponent(q)}`;
+
+/** Welche Einträge gehören in welchen Reiter */
+export const isMontage = (it: CalItem) => it.item.kind === "montage";
+export const isPickup = (it: CalItem) => it.item.kind === "abholung" || it.item.kind === "lieferung";
+export const isTermin = (it: CalItem) => !isMontage(it) && !isPickup(it);

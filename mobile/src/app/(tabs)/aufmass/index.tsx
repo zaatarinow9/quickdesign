@@ -12,7 +12,7 @@ export default function Measurements() {
   const [q, setQ] = useState("");
   const { data, error, loading, refreshing, refresh, reload } = useApi<{ items: MeasureRow[] }>(`/measurements?q=${encodeURIComponent(q.trim())}`);
   return (
-    <Page back title={t.measure.list} actions={[{ icon: "add", onPress: () => router.push("/customers/measure/new") }]} refreshing={refreshing} onRefresh={refresh}>
+    <Page title={t.x.tabs.aufmass} subtitle={t.measure.list} profile actions={[{ icon: "add", accent: true, onPress: () => router.push("/aufmass/new") }]} refreshing={refreshing} onRefresh={refresh}>
       <SearchBar value={q} onChange={setQ} placeholder={t.common.search} />
       {loading ? (
         <Loading />
@@ -32,7 +32,7 @@ export default function Measurements() {
                 subtitle={[m.customer ? m.customer.company_name || m.customer.name : t.measure.noCustomer, f.date(m.measured_at)].join(" · ")}
                 meta={`${m.number} · ${m.count} ${t.measure.positions} · ${m.photos} ${t.measure.photos}`}
                 trailing={<Chip label={t.measure.status[m.status] ?? m.status} tone={m.status === "fertig" ? "green" : "amber"} />}
-                onPress={() => router.push(`/customers/measure/${m.id}`)}
+                onPress={() => router.push(`/aufmass/${m.id}`)}
                 chevron={false}
               />
             ))}

@@ -36,7 +36,7 @@ export default function NewMeasurement() {
         },
       });
       haptic.success();
-      router.replace({ pathname: "/customers/measure/[id]", params: { id: r.id, add: "1" } });
+      router.replace({ pathname: "/aufmass/[id]", params: { id: r.id, add: "1" } });
     } catch (e) {
       haptic.error();
       Alert.alert(t.common.error, e instanceof Error ? e.message : undefined);
