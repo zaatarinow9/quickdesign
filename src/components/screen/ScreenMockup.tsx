@@ -4,39 +4,21 @@ import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/rea
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Schematische Darstellung eines QuickScreen-Menüboards: Preise werden am Handy geändert und erscheinen sofort
- * auf dem TV, Angebote wechseln, Artikel werden als ausverkauft markiert. Keine echte Bildschirmaufnahme.
+ * Schematische Darstellung: Ein Preis wird am Handy geändert und erscheint sofort auf dem TV-Menüboard.
+ * Keine echte Bildschirmaufnahme von QuickScreen.
  */
-type Item = { name: string; note: string; prices: string[]; color: string; badge?: "Bestseller" | "Neu" | "Scharf"; soldOutAt?: number };
-
-const ITEMS: Item[] = [
-  { name: "Döner Teller", note: "mit Pommes & Salat", prices: ["12,90", "11,90", "12,90", "12,50"], color: "#e8a13a", badge: "Bestseller" },
-  { name: "Dürüm", note: "Kalb oder Hähnchen", prices: ["8,50", "8,50", "7,90", "7,90"], color: "#d9773a" },
-  { name: "Lahmacun", note: "mit Salat & Zitrone", prices: ["5,50", "5,50", "5,50", "4,90"], color: "#c8452f", badge: "Scharf" },
-  { name: "Falafel Box", note: "vegetarisch", prices: ["7,90", "7,50", "7,50", "7,50"], color: "#7a9a3a", soldOutAt: 2 },
-  { name: "Crispy Wrap", note: "Hähnchen, Cheddar", prices: ["9,50", "9,50", "9,50", "9,50"], color: "#f2c14e", badge: "Neu" },
+const ITEMS = [
+  { name: "Döner Teller", prices: ["12,90", "11,90", "12,90", "12,50"] },
+  { name: "Döner im Brot", prices: ["7,50", "7,50", "6,90", "6,90"] },
+  { name: "Dürüm", prices: ["8,50", "8,50", "7,90", "7,90"] },
+  { name: "Lahmacun", prices: ["5,50", "5,50", "5,50", "4,90"] },
+  { name: "Pide mit Käse", prices: ["9,50", "8,90", "8,90", "8,90"] },
+  { name: "Falafel Box", prices: ["7,90", "7,50", "7,50", "7,50"] },
+  { name: "Pommes", prices: ["3,50", "3,50", "3,50", "2,90"] },
+  { name: "Ayran", prices: ["2,00", "2,00", "1,80", "1,80"] },
 ];
 
-const CATEGORIES = ["Döner", "Pizza", "Bowls", "Getränke"];
-
-const OFFERS = [
-  { tag: "Mittagsangebot", title: "Döner + Getränk", price: "9,90", until: "bis 14:00 Uhr", hue: "from-accent to-[#6d1a8f]" },
-  { tag: "Neu", title: "Crispy Chicken Wrap", price: "9,50", until: "nur diese Woche", hue: "from-[#e8590c] to-[#a3164f]" },
-  { tag: "Familienbox", title: "4 Personen −20 %", price: "34,90", until: "Fr – So", hue: "from-[#1f7fbf] to-[#6d1a8f]" },
-  { tag: "Happy Hour", title: "Alle Getränke", price: "1,99", until: "17 – 19 Uhr", hue: "from-[#0f9f6e] to-[#1f5fbf]" },
-];
-
-const TICKER = ["Täglich frisch vom Grill", "Lieferung & Abholung", "Geöffnet 11 – 23 Uhr", "Jetzt neu: Crispy Chicken Wrap", "Halal · hausgemachte Soßen"];
-
-function Plate({ color }: { color: string }) {
-  return (
-    <span aria-hidden className="relative block h-full w-full rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffffff_0%,#e9e4da_55%,#bdb6a8_100%)] shadow-[0_6px_14px_-6px_rgba(0,0,0,0.6)]">
-      <span className="absolute inset-[18%] rounded-full" style={{ background: `radial-gradient(circle at 40% 35%, ${color}, #6b2b12 85%)` }} />
-      <span className="absolute left-[30%] top-[28%] h-[18%] w-[30%] rounded-full bg-[#7fb446]/90" />
-      <span className="absolute bottom-[30%] right-[26%] h-[14%] w-[22%] rounded-full bg-[#f4f2ed]/85" />
-    </span>
-  );
-}
+const OFFERS = ["Mittagsangebot · nur 9,90 €", "Neu: Crispy Chicken Wrap", "Heute: Familienbox −20 %", "Frisch vom Grill"];
 
 export default function ScreenMockup() {
   const ref = useRef<HTMLDivElement>(null);
@@ -46,16 +28,16 @@ export default function ScreenMockup() {
 
   useEffect(() => {
     if (!inView || reduce) return;
-    const id = window.setInterval(() => setStep((s) => (s + 1) % 4), 3200);
+    const id = window.setInterval(() => setStep((s) => (s + 1) % 4), 3000);
     return () => window.clearInterval(id);
   }, [inView, reduce]);
 
+  // welche Zeile sich in diesem Schritt geändert hat (für Hervorhebung + Handy)
   const changed = ITEMS.findIndex((it) => it.prices[step] !== it.prices[(step + 3) % 4]);
   const active = changed < 0 ? 0 : changed;
-  const offer = OFFERS[step];
 
   return (
-    <div ref={ref} className="relative pb-10 pt-6 sm:pb-14 sm:pt-8">
+    <div ref={ref} className="relative pb-10 sm:pb-14">
       <motion.div
         initial={{ opacity: 0, y: 60 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -64,183 +46,62 @@ export default function ScreenMockup() {
       >
         {/* Fernseher */}
         <div className="relative rounded-[1.1rem] bg-[#050506] p-2 shadow-[0_60px_120px_-30px_rgba(0,0,0,0.8)] ring-1 ring-paper/10 sm:rounded-[1.4rem] sm:p-3">
-          <div className="relative flex aspect-video flex-col overflow-hidden rounded-lg bg-[radial-gradient(circle_at_20%_10%,#5b1235_0%,#1a0b14_45%,#0b0b0c_100%)] text-paper sm:rounded-xl">
+          <div className="relative aspect-video overflow-hidden rounded-lg bg-[radial-gradient(circle_at_20%_10%,#5b1235_0%,#1a0b14_45%,#0b0b0c_100%)] sm:rounded-xl">
             <div aria-hidden className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-accent/25 blur-3xl" />
-
-            {/* Kopfzeile */}
-            <div className="relative flex items-center justify-between gap-2 px-3 pt-2 sm:px-5 sm:pt-4">
-              <div className="flex items-center gap-1.5 sm:gap-2.5">
-                <span className="grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[0.4rem] font-bold sm:h-7 sm:w-7 sm:text-[0.6rem]">G</span>
-                <p className="font-[family-name:var(--font-display)] text-[0.55rem] font-semibold uppercase tracking-[0.18em] sm:text-sm">Grill &amp; Döner</p>
-              </div>
-              <div className="hidden gap-1 sm:flex">
-                {CATEGORIES.map((c, i) => (
-                  <span key={c} className={`rounded-full px-2 py-0.5 text-[0.55rem] font-semibold transition-colors duration-500 ${i === 0 ? "bg-paper text-ink" : "bg-paper/10 text-paper/60"}`}>
-                    {c}
+            <div className="relative grid h-full grid-cols-[1.35fr_1fr] gap-3 p-3 text-paper sm:gap-5 sm:p-6">
+              <div className="flex flex-col">
+                <div className="flex items-center justify-between">
+                  <p className="font-[family-name:var(--font-display)] text-[0.7rem] font-semibold uppercase tracking-[0.18em] sm:text-sm">Grill &amp; Döner</p>
+                  <span className="flex items-center gap-1 rounded-full bg-paper/10 px-1.5 py-0.5 text-[0.45rem] font-semibold sm:px-2 sm:text-[0.6rem]">
+                    <span className="h-1 w-1 animate-pulse rounded-full bg-[#21d07a] sm:h-1.5 sm:w-1.5" /> LIVE
                   </span>
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[0.45rem] text-paper/60 tabular-nums sm:text-[0.62rem]">12:0{step + 1}</span>
-                <span className="flex items-center gap-1 rounded-full bg-paper/10 px-1.5 py-0.5 text-[0.4rem] font-semibold sm:px-2 sm:text-[0.55rem]">
-                  <span className="h-1 w-1 animate-pulse rounded-full bg-[#21d07a] sm:h-1.5 sm:w-1.5" /> LIVE
-                </span>
-              </div>
-            </div>
-
-            <div className="relative grid min-h-0 flex-1 grid-cols-[1.35fr_1fr] gap-2 px-3 pb-1.5 pt-1.5 sm:gap-4 sm:px-5 sm:pb-3 sm:pt-3">
-              {/* Menü */}
-              <ul className="flex min-h-0 flex-col justify-between">
-                {ITEMS.map((it, i) => {
-                  const soldOut = it.soldOutAt !== undefined && step >= it.soldOutAt;
-                  const flash = i === active && step > 0;
-                  return (
+                </div>
+                <ul className="mt-1.5 flex flex-1 flex-col justify-between sm:mt-3">
+                  {ITEMS.map((it, i) => (
                     <li
                       key={it.name}
-                      className={`flex items-center gap-1.5 rounded-md px-1 py-[1px] transition-all duration-700 sm:gap-2.5 sm:px-1.5 sm:py-0.5 ${flash ? "bg-paper/[0.07]" : ""} ${soldOut ? "opacity-45" : ""}`}
+                      className={`flex items-baseline justify-between gap-2 border-b border-paper/10 pb-0.5 transition-colors duration-500 ${i === active && step > 0 ? "text-paper" : "text-paper/85"}`}
                     >
-                      <span className="h-3.5 w-3.5 shrink-0 sm:h-7 sm:w-7">
-                        <Plate color={it.color} />
+                      <span className="min-w-0 truncate text-[0.5rem] font-semibold sm:text-[0.85rem]">{it.name}</span>
+                      <span className="relative font-[family-name:var(--font-display)] text-[0.55rem] font-semibold tabular-nums sm:text-base">
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          <motion.span
+                            key={it.prices[step]}
+                            initial={{ y: 14, opacity: 0, color: "#f6eb21" }}
+                            animate={{ y: 0, opacity: 1, color: "#ffffff" }}
+                            exit={{ y: -14, opacity: 0 }}
+                            transition={{ duration: 0.5, color: { duration: 1.6 } }}
+                            className="inline-block"
+                          >
+                            {it.prices[step]} €
+                          </motion.span>
+                        </AnimatePresence>
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1">
-                          <span className={`truncate text-[0.5rem] font-semibold sm:text-[0.82rem] ${soldOut ? "line-through" : ""}`}>{it.name}</span>
-                          {it.badge && !soldOut ? (
-                            <span
-                              className={`hidden rounded-full px-1.5 text-[0.5rem] font-bold uppercase tracking-wide sm:inline ${
-                                it.badge === "Neu" ? "bg-accent-2 text-ink" : it.badge === "Scharf" ? "bg-[#e8590c] text-paper" : "bg-[#f6eb21] text-ink"
-                              }`}
-                            >
-                              {it.badge}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="hidden truncate text-[0.55rem] text-paper/45 sm:block">{it.note}</span>
-                      </span>
-                      {soldOut ? (
-                        <motion.span
-                          initial={{ scale: 0.6, opacity: 0, rotate: -8 }}
-                          animate={{ scale: 1, opacity: 1, rotate: -6 }}
-                          className="rounded-sm border border-paper/60 px-1 text-[0.38rem] font-bold uppercase tracking-wider sm:text-[0.55rem]"
-                        >
-                          Ausverkauft
-                        </motion.span>
-                      ) : (
-                        <span className="relative font-[family-name:var(--font-display)] text-[0.58rem] font-semibold tabular-nums sm:text-base">
-                          <AnimatePresence mode="popLayout" initial={false}>
-                            <motion.span
-                              key={it.prices[step]}
-                              initial={{ y: 14, opacity: 0, color: "#f6eb21" }}
-                              animate={{ y: 0, opacity: 1, color: "#ffffff" }}
-                              exit={{ y: -14, opacity: 0 }}
-                              transition={{ duration: 0.5, color: { duration: 1.6 } }}
-                              className="inline-block"
-                            >
-                              {it.prices[step]} €
-                            </motion.span>
-                          </AnimatePresence>
-                        </span>
-                      )}
                     </li>
-                  );
-                })}
-              </ul>
-
-              {/* Angebot */}
-              <div className="relative min-h-0 overflow-hidden rounded-md sm:rounded-lg">
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.div
-                    key={step}
-                    initial={{ opacity: 0, scale: 1.08 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                    className={`absolute inset-0 flex flex-col bg-gradient-to-br p-2 sm:p-3.5 ${offer.hue}`}
-                  >
-                    <div aria-hidden className="absolute -bottom-8 -right-8 h-24 w-24 rounded-full bg-accent-2/40 blur-2xl sm:h-32 sm:w-32" />
-                    <span className="relative w-fit rounded-full bg-paper/20 px-1.5 py-0.5 text-[0.38rem] font-bold uppercase tracking-[0.14em] sm:px-2 sm:text-[0.55rem]">
-                      {offer.tag}
-                    </span>
-                    <motion.p
-                      initial={{ y: 10, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      transition={{ delay: 0.25, duration: 0.6 }}
-                      className="relative mt-1 max-w-[70%] font-[family-name:var(--font-display)] text-[0.62rem] font-semibold leading-tight sm:mt-2 sm:text-xl"
-                    >
-                      {offer.title}
-                    </motion.p>
-                    <p className="relative mt-0.5 text-[0.4rem] text-paper/75 sm:mt-1 sm:text-[0.62rem]">{offer.until}</p>
-                    {/* Teller dreht sich herein */}
-                    <motion.span
-                      initial={{ x: 40, rotate: 60, opacity: 0 }}
-                      animate={{ x: 0, rotate: 0, opacity: 1 }}
-                      transition={{ delay: 0.15, duration: 1, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute -right-[8%] top-[38%] h-[50%] aspect-square"
-                    >
-                      <Plate color={ITEMS[step % ITEMS.length].color} />
-                    </motion.span>
-                    {/* Preis-Sticker */}
-                    <motion.span
-                      initial={{ scale: 0, rotate: -30 }}
-                      animate={{ scale: 1, rotate: -10 }}
-                      transition={{ delay: 0.5, type: "spring", stiffness: 260, damping: 13 }}
-                      className="relative mt-auto grid h-7 w-7 place-items-center rounded-full bg-[#f6eb21] font-[family-name:var(--font-display)] text-[0.45rem] font-bold leading-none text-ink shadow-lg sm:h-14 sm:w-14 sm:text-[0.85rem]"
-                    >
-                      {offer.price}
-                      <span className="text-[0.3rem] sm:text-[0.5rem]">€</span>
-                    </motion.span>
-                  </motion.div>
-                </AnimatePresence>
-                {/* Fortschritt bis zum nächsten Angebot */}
-                <motion.span
-                  key={`bar-${step}`}
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ duration: 3.2, ease: "linear" }}
-                  className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-paper/70"
-                />
-                <div className="absolute right-1.5 top-1.5 flex gap-0.5 sm:right-2.5 sm:top-2.5 sm:gap-1">
-                  {OFFERS.map((o, i) => (
-                    <span key={o.tag} className={`h-0.5 rounded-full transition-all duration-500 sm:h-1 ${i === step ? "w-2 bg-paper sm:w-3" : "w-0.5 bg-paper/40 sm:w-1"}`} />
                   ))}
-                </div>
+                </ul>
               </div>
-            </div>
-
-            {/* Laufband */}
-            <div className="relative overflow-hidden border-t border-paper/10 bg-ink/60 py-0.5 sm:py-1.5">
-              <div className="qs-ticker flex w-max gap-4 whitespace-nowrap text-[0.4rem] font-medium text-paper/70 sm:gap-8 sm:text-[0.62rem]">
-                {[...TICKER, ...TICKER].map((t, i) => (
-                  <span key={i} className="flex items-center gap-4 sm:gap-8">
-                    {t}
-                    <span className="h-0.5 w-0.5 rounded-full bg-accent sm:h-1 sm:w-1" />
-                  </span>
-                ))}
+              <div className="relative flex flex-col overflow-hidden rounded-md bg-gradient-to-br from-accent to-[#6d1a8f] p-2 sm:rounded-lg sm:p-4">
+                <div aria-hidden className="absolute -bottom-8 -right-8 h-24 w-24 rounded-full bg-accent-2/50 blur-2xl sm:h-32 sm:w-32" />
+                <p className="relative text-[0.45rem] font-semibold uppercase tracking-[0.18em] text-paper/70 sm:text-[0.6rem]">Angebot</p>
+                <AnimatePresence mode="wait">
+                  <motion.p
+                    key={step}
+                    initial={{ opacity: 0, y: 12, filter: "blur(6px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -12, filter: "blur(6px)" }}
+                    transition={{ duration: 0.6 }}
+                    className="relative mt-2 font-[family-name:var(--font-display)] text-[0.8rem] font-semibold leading-tight sm:mt-4 sm:text-2xl"
+                  >
+                    {OFFERS[step]}
+                  </motion.p>
+                </AnimatePresence>
               </div>
             </div>
           </div>
         </div>
         <div aria-hidden className="mx-auto h-3 w-1/3 rounded-b-xl bg-gradient-to-b from-[#1a1a1c] to-transparent" />
       </motion.div>
-
-      {/* Meldung: alle Bildschirme aktualisiert */}
-      <div className="pointer-events-none absolute -top-1 left-2 sm:left-6">
-        <AnimatePresence mode="wait">
-          {step > 0 ? (
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="flex items-center gap-2 rounded-full bg-paper px-2.5 py-1 text-[0.6rem] font-medium text-ink shadow-[0_14px_30px_-12px_rgba(0,0,0,0.7)] sm:px-3.5 sm:py-1.5 sm:text-xs"
-            >
-              <span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[#21d07a] text-[0.5rem] text-paper sm:h-4 sm:w-4">✓</span>
-              3 Bildschirme aktualisiert · gerade eben
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </div>
 
       {/* Handy */}
       <motion.div

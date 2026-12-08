@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, ChevronDown, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -227,10 +227,15 @@ export default function Header() {
                     <Link
                       href={item.href}
                       aria-current={isActive(item.href) ? "page" : undefined}
-                      className="qs-nav-glow group relative mx-1 flex h-9 items-center gap-1.5 rounded-full bg-paper/[0.04] px-3.5 text-[0.95rem] font-medium transition-colors hover:bg-paper/[0.08]"
+                      className="group relative flex h-10 items-center rounded-full px-4 text-[0.95rem] font-medium"
                     >
-                      <Sparkles aria-hidden className="h-3.5 w-3.5 text-accent-2 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110" />
                       <RollText textClassName="qs-shine-text">{item.label}</RollText>
+                      {isActive(item.href) ? (
+                        <motion.span
+                          layoutId="nav-dot"
+                          className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent"
+                        />
+                      ) : null}
                     </Link>
                   </li>
                 ) : (
