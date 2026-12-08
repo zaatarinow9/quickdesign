@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { ConsentSettingsLink } from "@/components/consent/CookieConsent";
 import { services } from "@/content/services";
-import { navigation, printly, site } from "@/content/site";
+import { navigation, printly, screen, site } from "@/content/site";
 
 const SOCIAL_LABELS: Record<keyof typeof site.social, string> = {
   instagram: "Instagram",
@@ -39,6 +39,18 @@ export default function Footer() {
                 <span className="mt-1 block font-medium">{printly.cta}</span>
               </span>
               <span className="sr-only">(öffnet in neuem Tab)</span>
+            </a>
+            <a
+              href={screen.page}
+              className="group mt-3 flex w-fit items-center gap-4 rounded-2xl bg-paper/[0.04] p-4 pr-6 ring-1 ring-paper/10 transition-colors hover:bg-paper/[0.08]"
+            >
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-2 text-paper">
+                <ArrowUpRight className="h-5 w-5 transition-transform duration-500 group-hover:rotate-45" />
+              </span>
+              <span>
+                <span className="eyebrow block text-paper/50">{screen.name}</span>
+                <span className="mt-1 block font-medium">Digitale Menüboards & Bildschirme</span>
+              </span>
             </a>
           </div>
 

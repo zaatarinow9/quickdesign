@@ -51,10 +51,25 @@ export const printly = {
   cta: "Druckprodukte online bestellen",
 } as const;
 
+/** Digitale Menüboards & Bildschirmwerbung – eigenes Produkt mit eigener Plattform */
+export const screen = {
+  name: "QuickScreen",
+  page: "/digitale-menueboards",
+  url: "https://tv.quickdesign24.de/",
+  displayUrl: "tv.quickdesign24.de",
+  pricesUrl: "https://tv.quickdesign24.de/preise",
+  compareUrl: "https://tv.quickdesign24.de/vergleich",
+  registerUrl: "https://tv.quickdesign24.de/registrieren",
+  cta: "Digitale Menüboards entdecken",
+  trialDays: 14,
+  fromPerYear: 199,
+} as const;
+
 export const navigation = [
   { href: "/", label: "Startseite" },
   { href: "/leistungen", label: "Leistungen" },
   { href: "/projekte", label: "Projekte" },
+  { href: "/digitale-menueboards", label: "QuickScreen" },
   { href: "/ueber-uns", label: "Über uns" },
   { href: "/kontakt", label: "Kontakt" },
 ] as const;

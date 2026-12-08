@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { useLenis } from "@/components/motion/MotionProvider";
 import { services } from "@/content/services";
-import { navigation, printly, site } from "@/content/site";
+import { navigation, printly, screen, site } from "@/content/site";
 import { cn } from "@/lib/utils";
 
 /** Text that rolls upward on hover — the duplicate slides in from below. */
@@ -124,6 +124,18 @@ function ServicesMenu({ active, pathname }: { active: boolean; pathname: string 
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
+                <div className="space-y-3">
+                <Link
+                  href={screen.page}
+                  onClick={() => setOpen(false)}
+                  className="group/s block rounded-2xl bg-paper/[0.06] p-4 ring-1 ring-paper/10 transition-colors hover:bg-paper/[0.1]"
+                >
+                  <span className="text-sm text-paper/60">{screen.name}</span>
+                  <span className="mt-1 flex items-end justify-between gap-2 font-medium leading-snug">
+                    Digitale Menüboards
+                    <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover/s:translate-x-0.5" />
+                  </span>
+                </Link>
                 <a href={printly.url} target="_blank" rel="noopener" className="group/p bg-brand-gradient block rounded-2xl p-4 text-paper">
                   <span className="text-sm text-paper/80">{printly.name}</span>
                   <span className="mt-1 flex items-end justify-between gap-2 font-medium leading-snug">
@@ -132,6 +144,7 @@ function ServicesMenu({ active, pathname }: { active: boolean; pathname: string 
                   </span>
                   <span className="sr-only">(öffnet in neuem Tab)</span>
                 </a>
+                </div>
               </div>
             </div>
           </motion.div>
