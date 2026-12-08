@@ -378,3 +378,30 @@
 .adm ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .adm aside.bg-ink ::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.16); }
 .adm aside.bg-ink ::-webkit-scrollbar-thumb:hover { background-color: rgb(225 29 132 / 0.7); }
+
+/* QuickScreen: schimmernder Verlaufstext (Navigation) + Laufband im TV-Mockup */
+.qs-shine-text {
+  background-image: linear-gradient(100deg, var(--color-accent) 0%, var(--color-accent-2) 30%, #ffffff 50%, var(--color-accent-2) 70%, var(--color-accent) 100%);
+  background-size: 250% 100%;
+  background-position: 0% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: qs-text-shine 4.5s ease-in-out infinite;
+}
+@keyframes qs-text-shine {
+  0% { background-position: 0% 0; }
+  55%, 100% { background-position: 100% 0; }
+}
+.qs-nav-glow {
+  animation: qs-nav-glow 4.5s ease-in-out infinite;
+}
+@keyframes qs-nav-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(223, 25, 134, 0.28), 0 0 18px -6px rgba(223, 25, 134, 0.45); }
+  50% { box-shadow: 0 0 0 1px rgba(47, 167, 223, 0.4), 0 0 22px -4px rgba(47, 167, 223, 0.5); }
+}
+@keyframes qs-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.qs-ticker { animation: qs-ticker 22s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .qs-shine-text, .qs-nav-glow, .qs-ticker { animation: none; }
+}

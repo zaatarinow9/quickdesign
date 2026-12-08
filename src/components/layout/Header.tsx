@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,15 +12,15 @@ import { navigation, printly, screen, site } from "@/content/site";
 import { cn } from "@/lib/utils";
 
 /** Text that rolls upward on hover — the duplicate slides in from below. */
-function RollText({ children }: { children: string }) {
+function RollText({ children, textClassName }: { children: string; textClassName?: string }) {
   return (
     <span className="relative inline-block overflow-hidden align-top">
-      <span className="block transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-full">
+      <span className={cn("block transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-full", textClassName)}>
         {children}
       </span>
       <span
         aria-hidden
-        className="absolute inset-0 block translate-y-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-y-0"
+        className={cn("absolute inset-0 block translate-y-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-y-0", textClassName)}
       >
         {children}
       </span>
@@ -222,6 +222,17 @@ export default function Header() {
               {navigation.filter((item) => !item.href.startsWith("http")).map((item) =>
                 item.href === "/leistungen" ? (
                   <ServicesMenu key={item.href} active={isActive(item.href)} pathname={pathname} />
+                ) : item.href === screen.page ? (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={isActive(item.href) ? "page" : undefined}
+                      className="qs-nav-glow group relative mx-1 flex h-9 items-center gap-1.5 rounded-full bg-paper/[0.04] px-3.5 text-[0.95rem] font-medium transition-colors hover:bg-paper/[0.08]"
+                    >
+                      <Sparkles aria-hidden className="h-3.5 w-3.5 text-accent-2 transition-transform duration-500 group-hover:rotate-12 group-hover:scale-110" />
+                      <RollText textClassName="qs-shine-text">{item.label}</RollText>
+                    </Link>
+                  </li>
                 ) : (
                   <li key={item.href}>
                     <Link
@@ -326,6 +337,7 @@ export default function Header() {
                           className={cn(
                             "block py-1 font-[family-name:var(--font-display)] text-[2.6rem] font-medium leading-tight tracking-tight sm:text-6xl",
                             isActive(item.href) ? "text-accent" : "",
+                            item.href === screen.page && "qs-shine-text",
                           )}
                         >
                           {item.label}
