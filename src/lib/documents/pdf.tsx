@@ -22,6 +22,16 @@ function registerFonts() {
     family: "Outfit",
     fonts: [500, 600].map((w) => ({ src: path.join(ASSETS, `outfit-latin-${w}-normal.woff`), fontWeight: w })),
   });
+  // Arabisch (Kundennamen, Positionen …): Ersatzschrift mit fertigen Buchstabenformen, Richtung/Verbindung macht react-pdf
+  Font.register({
+    family: "Arabic",
+    fonts: [
+      { src: path.join(ASSETS, "tajawal-400.ttf"), fontWeight: 400 },
+      { src: path.join(ASSETS, "tajawal-500.ttf"), fontWeight: 500 },
+      { src: path.join(ASSETS, "tajawal-700.ttf"), fontWeight: 600 },
+      { src: path.join(ASSETS, "tajawal-700.ttf"), fontWeight: 700 },
+    ],
+  });
   Font.registerHyphenationCallback((word) => [word]);
   fontsRegistered = true;
 }
@@ -36,11 +46,11 @@ const CYAN = BRAND_COLORS.cyan;
 const MM = 2.8346;
 
 const s = StyleSheet.create({
-  page: { fontFamily: "Inter", fontSize: 8.8, color: TEXT, paddingTop: 14 * MM, paddingBottom: 27 * MM, paddingLeft: 20 * MM, paddingRight: 18 * MM, lineHeight: 1.45 },
+  page: { fontFamily: ["Inter", "Arabic"], fontSize: 8.8, color: TEXT, paddingTop: 14 * MM, paddingBottom: 27 * MM, paddingLeft: 20 * MM, paddingRight: 18 * MM, lineHeight: 1.45 },
   band: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 9 * MM },
   docBadge: { alignItems: "flex-end" },
-  docKind: { fontFamily: "Outfit", fontSize: 22, fontWeight: 600, color: INK, letterSpacing: -0.5, lineHeight: 1.15 },
+  docKind: { fontFamily: ["Outfit", "Arabic"], fontSize: 22, fontWeight: 600, color: INK, letterSpacing: -0.5, lineHeight: 1.15 },
   docNumber: { fontSize: 8.5, color: MUTED, marginTop: 3, lineHeight: 1.2 },
   senderLine: { fontSize: 6.6, color: MUTED, borderBottomWidth: 0.5, borderBottomColor: LINE, paddingBottom: 2, marginBottom: 5, width: 85 * MM },
   addressRow: { flexDirection: "row", justifyContent: "space-between", minHeight: 34 * MM },
@@ -49,7 +59,7 @@ const s = StyleSheet.create({
   metaRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 1.6 },
   metaLabel: { color: MUTED, fontSize: 7.8 },
   metaValue: { fontSize: 8.2, fontWeight: 600, color: INK, textAlign: "right", maxWidth: 38 * MM },
-  title: { fontFamily: "Outfit", fontSize: 15, fontWeight: 600, color: INK, marginTop: 4 * MM, lineHeight: 1.2 },
+  title: { fontFamily: ["Outfit", "Arabic"], fontSize: 15, fontWeight: 600, color: INK, marginTop: 4 * MM, lineHeight: 1.2 },
   reference: { fontSize: 8.5, color: MUTED, marginTop: 2 },
   intro: { marginTop: 4 * MM, fontSize: 9.2, lineHeight: 1.55 },
   table: { marginTop: 5 * MM },
@@ -66,7 +76,7 @@ const s = StyleSheet.create({
   totals: { marginTop: 4 * MM, marginLeft: "auto", width: 80 * MM },
   totRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2.2, paddingHorizontal: 4 },
   totGross: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: INK, color: "#ffffff", paddingVertical: 8, paddingHorizontal: 9, marginTop: 5, borderRadius: 4 },
-  grossValue: { fontFamily: "Outfit", fontWeight: 600, fontSize: 13, color: "#ffffff" },
+  grossValue: { fontFamily: ["Outfit", "Arabic"], fontWeight: 600, fontSize: 13, color: "#ffffff" },
   paidRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2.2, paddingHorizontal: 4, color: MUTED },
   boxes: { marginTop: 5 * MM, flexDirection: "row", gap: 7 * MM },
   box: { flex: 1 },
