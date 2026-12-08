@@ -1,9 +1,9 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { fileTypeGroups, isFileStatus, type FileStatus, type FolderEntry, type StoredFile } from "./shared";
+import { fileTypeGroups, isFileStatus, type FileStatus, type FolderEntry, type PrintMaterial, type StoredFile } from "./shared";
 
-const COLS = "id, name, size, content_type, folder, category, status_changed_at, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
+const COLS = "id, name, size, content_type, folder, category, status_changed_at, print_material, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
 
 function normalize(row: Record<string, unknown>): StoredFile {
   const project = Array.isArray(row.project) ? row.project[0] : row.project;
@@ -226,4 +226,10 @@ export async function folderIndex(): Promise<{ path: string; color: string | nul
     }
   }
   return [...map.values()].sort((x, y) => x.path.localeCompare(y.path, "de", { numeric: true }));
+}
+
+/** Aktive Druck-Materialien in fester Reihenfolge */
+export async function printMaterials(): Promise<PrintMaterial[]> {
+  const { data } = await db().from("print_materials").select("id, name, description").eq("active", true).order("sort");
+  return (data ?? []) as PrintMaterial[];
 }

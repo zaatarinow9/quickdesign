@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, CloudUpload, FolderUp, Loader2, SlidersHorizontal, X } from "lucide-react";
-import { abortUpload, completeUploadBatch, finishUpload, startUpload } from "@/app/admin/file-actions";
-import { datePrefix, PRINT_QUEUE, fileCategories, formatBytes, MAX_FILE_SIZE, MAX_FILES_PER_UPLOAD, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { abortUpload, completeUploadBatch, finishUpload, setPrintMaterial, startUpload } from "@/app/admin/file-actions";
+import { datePrefix, PRINT_QUEUE, fileCategories, formatBytes, MAX_FILE_SIZE, MAX_FILES_PER_UPLOAD, type PrintMaterial, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { MaterialPicker } from "./MaterialPicker";
 import { previewsFromFile } from "@/lib/files/preview-client";
 import { savePreviews } from "@/lib/files/preview-upload";
 import { Notice } from "@/components/admin/ui";
@@ -73,6 +74,7 @@ export function FileUploader({
   configured,
   allFolders,
   defaultTarget = "hier",
+  materials,
 }: {
   projects: { id: string; label: string }[];
   team: { email: string; name: string }[];
@@ -85,6 +87,8 @@ export function FileUploader({
   allFolders?: string[];
   /** Vorauswahl des Ziels */
   defaultTarget?: "hier" | "druck";
+  /** Druck-Materialien: nach dem Hochladen in „Heute drucken“ wird das Material abgefragt */
+  materials?: PrintMaterial[];
 }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -97,6 +101,7 @@ export function FileUploader({
   // Anzeige-Kopie des Upload-Zustands (die Arbeitsdaten liegen in Refs)
   const [view, setView] = useState<{ items: Item[]; running: boolean }>({ items: [], running: false });
   const [result, setResult] = useState<{ ok?: string; error?: string }>({});
+  const [askMaterial, setAskMaterial] = useState<string[] | null>(null);
 
   const items = useRef<Item[]>([]);
   const running = useRef(false);
@@ -211,6 +216,7 @@ export function FileUploader({
         const done = await completeUploadBatch({ ids, notify: false });
         setResult(done.error ? { error: done.error } : { ok: done.ok });
         router.refresh();
+        if (!done.error && targetRef.current === PRINT_QUEUE && materials?.length) setAskMaterial((a) => [...(a ?? []), ...ids]);
       }
     } finally {
       running.current = false;
@@ -552,6 +558,19 @@ export function FileUploader({
 
       {result.ok ? <Notice tone="success">{result.ok}</Notice> : null}
       {result.error ? <Notice tone="error">{result.error}</Notice> : null}
+      {askMaterial && materials?.length ? (
+        <MaterialPicker
+          materials={materials}
+          count={askMaterial.length}
+          onClose={() => setAskMaterial(null)}
+          onPick={async (m) => {
+            const r = await setPrintMaterial({ ids: askMaterial, material: m });
+            setAskMaterial(null);
+            setResult(r.error ? { error: r.error } : { ok: r.ok });
+            router.refresh();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

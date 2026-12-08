@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Check, CheckCheck, Download, Loader2, Printer } from "lucide-react";
-import { markPrinted } from "@/app/admin/file-actions";
+import { useRouter } from "next/navigation";
+import { Check, CheckCheck, Download, Layers, Loader2, Printer, Trash2 } from "lucide-react";
+import { deleteFiles, markPrinted, setPrintMaterial } from "@/app/admin/file-actions";
 import { useFeedback } from "@/components/admin/feedback";
-import { formatBytes, type StoredFile } from "@/lib/files/shared";
+import { formatBytes, type PrintMaterial, type StoredFile } from "@/lib/files/shared";
+import { MaterialPicker } from "./MaterialPicker";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
 
 const time = (iso: string) => new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }).format(new Date(iso));
 
 /** Warteschlange „Heute drucken“: drucken, abhaken – die Datei wandert automatisch ins Archiv des Tages */
-export function PrintQueue({ files, thumbs }: { files: StoredFile[]; thumbs: Record<string, string> }) {
-  const { toast } = useFeedback();
+export function PrintQueue({ files, thumbs, materials = [] }: { files: StoredFile[]; thumbs: Record<string, string>; materials?: PrintMaterial[] }) {
+  const { toast, confirm } = useFeedback();
+  const router = useRouter();
+  const [picking, setPicking] = useState<{ ids: string[]; current: string | null } | null>(null);
+  const [material, setMaterial] = useState<Record<string, string | null>>({});
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
@@ -33,6 +38,45 @@ export function PrintQueue({ files, thumbs }: { files: StoredFile[]; thumbs: Rec
       } else toast(r.ok ?? "Gedruckt.");
     });
   };
+
+  const remove = async (ids: string[]) => {
+    const one = ids.length === 1 ? list.find((f) => f.id === ids[0]) : null;
+    const r0 = await confirm({
+      title: one ? `„${one.name}“ löschen?` : `${ids.length} Dateien löschen?`,
+      text: "Die Datei verschwindet aus „Heute drucken“.",
+      danger: true,
+    });
+    if (!r0.ok) return;
+    setGone((g) => new Set([...g, ...ids]));
+    setSelected(new Set());
+    const r = await deleteFiles(ids);
+    if (r.error) {
+      setGone((g) => new Set([...g].filter((x) => !ids.includes(x))));
+      toast(r.error, { tone: "error" });
+    } else toast(r.ok ?? "Gelöscht.", { undo: r.trashIds });
+  };
+
+  const matOf = (f: StoredFile) => (f.id in material ? material[f.id] : f.print_material ?? null);
+
+  const picker = picking ? (
+    <MaterialPicker
+      materials={materials}
+      count={picking.ids.length}
+      current={picking.current}
+      onClose={() => setPicking(null)}
+      onPick={async (m) => {
+        const ids = picking.ids;
+        setPicking(null);
+        setMaterial((x) => ({ ...x, ...Object.fromEntries(ids.map((id) => [id, m])) }));
+        const r = await setPrintMaterial({ ids, material: m });
+        if (r.error) toast(r.error, { tone: "error" });
+        else {
+          toast(r.ok ?? "Gespeichert.");
+          router.refresh();
+        }
+      }}
+    />
+  ) : null;
 
   if (!list.length)
     return (
@@ -55,11 +99,29 @@ export function PrintQueue({ files, thumbs }: { files: StoredFile[]; thumbs: Rec
         <span className="text-sm text-stone-dark">
           {list.length} Datei{list.length === 1 ? "" : "en"} warten · {formatBytes(list.reduce((s, f) => s + f.size, 0))}
         </span>
+        {materials.length ? (
+          <button
+            type="button"
+            disabled={!selected.size || !!busy}
+            onClick={() => setPicking({ ids: [...selected], current: null })}
+            className="ml-auto inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium ring-1 ring-ink/10 transition hover:bg-ink/[0.04] disabled:opacity-40"
+          >
+            <Layers className="size-4" aria-hidden /> Material
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={!selected.size || !!busy}
+          onClick={() => void remove([...selected])}
+          className={cn("inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-red-600 ring-1 ring-red-600/20 transition hover:bg-red-50 disabled:opacity-40", !materials.length && "ml-auto")}
+        >
+          <Trash2 className="size-4" aria-hidden /> Löschen
+        </button>
         <button
           type="button"
           disabled={!selected.size || !!busy}
           onClick={() => done([...selected])}
-          className="ml-auto inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-40"
         >
           {busy === "alle" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CheckCheck className="size-4" aria-hidden />} {selected.size ? `${selected.size} gedruckt` : "Markierte gedruckt"}
         </button>
@@ -97,6 +159,28 @@ export function PrintQueue({ files, thumbs }: { files: StoredFile[]; thumbs: Rec
                 {f.message ? <span className="mt-0.5 block truncate text-xs text-ink/80">💬 {f.message}</span> : null}
               </span>
             </Link>
+            {materials.length || matOf(f) ? (
+              <button
+                type="button"
+                onClick={() => setPicking({ ids: [f.id], current: matOf(f) })}
+                title="Material ändern"
+                className={cn(
+                  "hidden h-10 max-w-[16rem] shrink-0 items-center gap-1.5 truncate rounded-xl px-3 text-xs font-semibold md:inline-flex",
+                  matOf(f) ? "bg-accent/10 text-accent hover:bg-accent/15" : "text-stone-dark ring-1 ring-dashed ring-ink/20 hover:bg-ink/[0.04]",
+                )}
+              >
+                <Layers className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{matOf(f) ?? "Material wählen"}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void remove([f.id])}
+              className="grid size-10 shrink-0 place-items-center rounded-xl text-stone-dark ring-1 ring-ink/10 hover:bg-red-50 hover:text-red-600"
+              title="Löschen"
+              aria-label={`${f.name} löschen`}
+            >
+              <Trash2 className="size-4" />
+            </button>
             <a href={`/admin/dateien/${f.id}`} className="grid size-10 shrink-0 place-items-center rounded-xl text-stone-dark ring-1 ring-ink/10 hover:bg-ink/[0.04]" title="Herunterladen zum Drucken" aria-label="Herunterladen">
               <Download className="size-4" />
             </a>
@@ -111,6 +195,7 @@ export function PrintQueue({ files, thumbs }: { files: StoredFile[]; thumbs: Rec
           </li>
         ))}
       </ul>
+      {picker}
       <p className="flex items-center gap-2 border-t border-ink/[0.05] px-5 py-2.5 text-xs text-stone-dark">
         <Printer className="size-3.5" aria-hidden /> „Gedruckt“ verschiebt die Datei in den Ordner des heutigen Drucktages und markiert sie als fertig.
       </p>

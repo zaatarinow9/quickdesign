@@ -467,3 +467,62 @@ export async function requeuePrint(ids: string[]): Promise<{ ok?: string; error?
   revalidatePath("/admin/dateien/druck");
   return { ok: "Zurück in „Heute drucken“." };
 }
+
+/* ------------------------------ Druck-Material ------------------------------ */
+
+const materialName = z.string().trim().min(1).max(80);
+
+/** Material für Druckdateien festlegen (null = ohne Angabe) */
+export async function setPrintMaterial(input: { ids: string[]; material: string | null }): Promise<{ ok?: string; error?: string }> {
+  const admin = await assertAdmin();
+  const ids = idsSchema.safeParse(input.ids);
+  if (!ids.success) return { error: "Keine Dateien gewählt." };
+  const m = input.material === null ? null : materialName.safeParse(input.material);
+  if (m && !m.success) return { error: "Ungültiges Material." };
+  const value = m ? m.data : null;
+  await db().from("files").update({ print_material: value }).in("id", ids.data);
+  await logFileEvents(ids.data, "material", value ?? "keine Angabe", admin.name || admin.email);
+  paths();
+  revalidatePath("/admin/dateien/druck");
+  return { ok: value ? `Material: ${value}` : "Ohne Material gespeichert." };
+}
+
+/** Material anlegen oder ändern */
+export async function savePrintMaterial(input: { id?: string; name: string; description?: string | null }): Promise<{ ok?: string; error?: string }> {
+  await assertAdmin();
+  const name = materialName.safeParse(input.name);
+  if (!name.success) return { error: "Bitte einen Namen eingeben (max. 80 Zeichen)." };
+  const description = String(input.description ?? "").trim().slice(0, 200) || null;
+  const q = input.id
+    ? db().from("print_materials").update({ name: name.data, description }).eq("id", input.id)
+    : db().from("print_materials").insert({ name: name.data, description });
+  const { error } = await q;
+  if (error) return { error: "Speichern fehlgeschlagen." };
+  revalidatePath("/admin/dateien/druck");
+  return { ok: input.id ? "Material geändert." : "Material hinzugefügt." };
+}
+
+/** Material aus der Auswahl entfernen (bestehende Dateien behalten ihre Angabe) */
+export async function removePrintMaterial(id: string): Promise<{ ok?: string; error?: string }> {
+  await assertAdmin();
+  if (!z.string().uuid().safeParse(id).success) return { error: "Ungültig." };
+  await db().from("print_materials").update({ active: false }).eq("id", id);
+  revalidatePath("/admin/dateien/druck");
+  return { ok: "Material entfernt." };
+}
+
+/** Reihenfolge der Materialien */
+export async function movePrintMaterial(input: { id: string; dir: -1 | 1 }): Promise<{ error?: string }> {
+  await assertAdmin();
+  const { data } = await db().from("print_materials").select("id, sort").eq("active", true).order("sort");
+  const list = data ?? [];
+  const i = list.findIndex((r) => r.id === input.id);
+  const j = i + input.dir;
+  if (i < 0 || j < 0 || j >= list.length) return {};
+  await Promise.all([
+    db().from("print_materials").update({ sort: list[j].sort }).eq("id", list[i].id),
+    db().from("print_materials").update({ sort: list[i].sort }).eq("id", list[j].id),
+  ]);
+  revalidatePath("/admin/dateien/druck");
+  return {};
+}

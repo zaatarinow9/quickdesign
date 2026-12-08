@@ -1,5 +1,6 @@
 "use client";
 
+import { enterSubmit } from "@/lib/enter-submit";
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, Minus, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { deleteMeasureItem, measurePhotoUpload, saveMeasureItem } from "@/app/admin/measure-actions";
@@ -137,7 +138,7 @@ export function ItemEditor({ measurementId, item, nextPosition, title, onClose }
 
   return (
     <div className="qd-fade-in fixed inset-0 z-[70] flex items-end justify-center bg-ink/50 backdrop-blur-[3px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="qd-pop-in flex max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="Position erfassen">
+      <div className="qd-pop-in flex max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="Position erfassen" onKeyDown={enterSubmit(() => void save(false), !busy)}>
         <header className="flex items-center gap-3 border-b border-ink/[0.07] px-5 py-3.5">
           <span className="grid size-8 place-items-center rounded-full bg-accent text-sm font-bold text-white">{item?.position ?? nextPosition}</span>
           <h2 className="flex-1 font-semibold">{item ? "Position bearbeiten" : "Neue Position"}</h2>

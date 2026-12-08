@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { Archive, ChevronRight, Printer } from "lucide-react";
+import { Archive, ChevronRight, Layers, Printer } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { isR2Configured } from "@/lib/files/r2";
-import { listFiles, printDays, projectOptions, teamMembers, thumbnailUrls } from "@/lib/files/server";
+import { listFiles, printDays, printMaterials, projectOptions, teamMembers, thumbnailUrls } from "@/lib/files/server";
 import { formatBytes, PRINT_QUEUE, printDayLabel, printFolderFor } from "@/lib/files/shared";
 import { todayBerlin } from "@/lib/documents/format";
 import { FileUploader } from "@/components/admin/files/FileUploader";
 import { PrintQueue } from "@/components/admin/files/PrintQueue";
+import { MaterialManager } from "@/components/admin/files/MaterialManager";
 import { Card, PageHeader } from "@/components/admin/ui";
 
 export const metadata = { title: "Druck" };
@@ -16,7 +17,7 @@ export default async function PrintPage() {
   await requireAdmin();
   const today = todayBerlin();
   // Warteschlange + noch nicht erledigte Dateien aus dem alten Tagesordner von heute
-  const [queue, legacy, days, projects, team] = await Promise.all([listFiles({ folder: PRINT_QUEUE }), listFiles({ folder: printFolderFor(today) }), printDays(), projectOptions(), teamMembers()]);
+  const [queue, legacy, days, projects, team, materials] = await Promise.all([listFiles({ folder: PRINT_QUEUE }), listFiles({ folder: printFolderFor(today) }), printDays(), projectOptions(), teamMembers(), printMaterials()]);
   const files = [...queue, ...legacy.filter((f) => f.status !== "erledigt")].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const thumbs = await thumbnailUrls(files);
   const printed = days.filter((d) => d.path.startsWith("Druck/Gedruckt/"));
@@ -25,9 +26,9 @@ export default async function PrintPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Druck" description="Oben die Warteschlange „Heute drucken“. Nach dem Drucken abhaken – die Datei wandert automatisch in den Ordner des Drucktages." />
-      <FileUploader projects={projects} team={team} configured={isR2Configured()} folder={PRINT_QUEUE} compact />
+      <FileUploader projects={projects} team={team} configured={isR2Configured()} folder={PRINT_QUEUE} compact materials={materials} />
       <Card padded={false} title={<span className="flex items-center gap-2"><Printer className="size-4 text-accent" aria-hidden /> Heute drucken {files.length ? <span className="rounded-full bg-accent px-2 text-xs text-white">{files.length}</span> : null}</span>}>
-        <PrintQueue files={files} thumbs={thumbs} />
+        <PrintQueue files={files} thumbs={thumbs} materials={materials} />
       </Card>
       <Card padded={false} title={<span className="flex items-center gap-2"><Archive className="size-4 text-emerald-600" aria-hidden /> Gedruckt – nach Tagen</span>}>
         {printed.length ? (
@@ -53,6 +54,14 @@ export default async function PrintPage() {
           <p className="px-5 py-6 text-sm text-stone-dark">Noch nichts gedruckt – sobald Sie oben „Gedruckt“ klicken, entsteht hier der Ordner des Tages.</p>
         )}
       </Card>
+      <details className="group rounded-3xl bg-white ring-1 ring-ink/[0.06]">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 font-semibold">
+          <Layers className="size-4 text-accent" aria-hidden /> Materialien für den Druck
+          <span className="text-sm font-normal text-stone-dark">({materials.length}) – werden beim Hochladen abgefragt</span>
+          <ChevronRight className="ml-auto size-4 text-stone transition group-open:rotate-90" aria-hidden />
+        </summary>
+        <MaterialManager materials={materials} />
+      </details>
       {older.length ? (
         <Card padded={false} title="Ältere Druck-Tagesordner">
           <ul className="divide-y divide-ink/[0.05]">

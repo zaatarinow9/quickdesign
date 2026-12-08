@@ -1,5 +1,6 @@
 "use client";
 
+import { enterSubmit } from "@/lib/enter-submit";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { CalendarClock, Check, Clock, Loader2, MapPin, Phone, Search, Trash2, UserRound, X } from "lucide-react";
@@ -133,7 +134,7 @@ export function AppointmentDialog({
 
   return (
     <div className="qd-fade-in fixed inset-0 z-[80] grid place-items-end bg-ink/45 backdrop-blur-[3px] sm:place-items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="qd-pop-in flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" role="dialog" aria-modal="true" aria-label={appointment ? "Termin bearbeiten" : "Neuer Termin"}>
+      <div className="qd-pop-in flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" role="dialog" aria-modal="true" aria-label={appointment ? "Termin bearbeiten" : "Neuer Termin"} onKeyDown={enterSubmit(() => submit(), !pending)}>
         <div className="flex items-center gap-3 border-b border-ink/[0.06] px-5 py-4">
           <span className="grid size-10 place-items-center rounded-xl text-white" style={{ background: appointmentKindInfo[f.kind].color }}>
             <CalendarClock className="size-5" aria-hidden />
@@ -198,7 +199,7 @@ export function AppointmentDialog({
               <div className="rounded-xl ring-1 ring-ink/10 focus-within:ring-accent/40">
                 <label className="flex items-center gap-2 px-3">
                   <Search className="size-4 text-stone" aria-hidden />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kunden suchen …" className="h-11 w-full bg-transparent text-sm outline-none" />
+                  <input data-no-enter value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kunden suchen …" className="h-11 w-full bg-transparent text-sm outline-none" />
                 </label>
                 <div className="max-h-44 overflow-y-auto border-t border-ink/[0.05] p-1">
                   {matches.map((c) => (

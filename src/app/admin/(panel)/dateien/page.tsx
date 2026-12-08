@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { ChevronRight, FolderOpen, FolderUp, HardDrive, Search, UserRound } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { isR2Configured } from "@/lib/files/r2";
-import { allFolderPaths, customerOptionsForFolders, folderMeta, listFiles, projectOptions, subfolders, teamMembers, thumbnailUrls } from "@/lib/files/server";
+import { allFolderPaths, customerOptionsForFolders, folderMeta, listFiles, printMaterials, projectOptions, subfolders, teamMembers, thumbnailUrls } from "@/lib/files/server";
 import { fileTypeGroups, isFileStatus, isSortKey, normalizeFolder } from "@/lib/files/shared";
 import { getSettings } from "@/lib/settings/server";
 import { FileUploader } from "@/components/admin/files/FileUploader";
@@ -44,7 +44,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
   const flat = searching || mine;
   const configured = isR2Configured();
 
-  const [files, projects, team, folders, allFolders, customers, meta, settings] = await Promise.all([
+  const [files, projects, team, folders, allFolders, customers, meta, settings, materials] = await Promise.all([
     flat ? listFiles({ status, q, type, since, under: inside ? folder : undefined, assignedTo: mine ? admin.email.toLowerCase() : undefined }) : listFiles({ folder }),
     projectOptions(),
     teamMembers(),
@@ -53,6 +53,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
     customerOptionsForFolders(),
     flat ? Promise.resolve(null) : folderMeta(folder),
     getSettings(),
+    printMaterials(),
   ]);
   const thumbs = await thumbnailUrls(files);
   const crumbs = folder ? folder.split("/").map((name, i, arr) => ({ name, path: arr.slice(0, i + 1).join("/") })) : [];
@@ -100,7 +101,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
         ) : null}
       </div>
 
-      {!searching ? <FileUploader projects={projects} team={team} configured={configured} folder={flat ? "" : folder} allFolders={allFolders} compact /> : null}
+      {!searching ? <FileUploader projects={projects} team={team} configured={configured} folder={flat ? "" : folder} allFolders={allFolders} compact materials={materials} /> : null}
 
       <Card padded={false}>
         <FileBrowser

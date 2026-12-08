@@ -35,6 +35,8 @@ export type StoredFile = {
   folder: string;
   category: string | null;
   status_changed_at?: string | null;
+  /** Druck: gewünschtes Material / Ausführung */
+  print_material?: string | null;
   project?: { id: string; number: string; title: string; customer_name: string; company_name: string | null } | null;
 };
 
@@ -166,3 +168,6 @@ export function printDayLabel(date: string) {
   const d = new Date(`${date}T12:00:00Z`);
   return new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(d);
 }
+
+/** Druck-Material (frei erweiterbare Liste in der Verwaltung) */
+export type PrintMaterial = { id: string; name: string; description: string | null };
