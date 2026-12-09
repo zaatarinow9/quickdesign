@@ -73,6 +73,7 @@ export default function Profil() {
           <Item icon="document-text" tone="amber" title={t.more.offers} onPress={() => router.push({ pathname: "/more/documents", params: { kind: "angebot" } })} />
           <Item icon="receipt" tone="green" title={t.more.invoices} onPress={() => router.push({ pathname: "/more/documents", params: { kind: "rechnung" } })} />
           <Item icon="checkmark-done-circle" tone="amber" title={t.more.notes} onPress={() => router.push("/notes")} />
+          <Item icon="tv" tone="blue" title={lang === "ar" ? "إعداد QuickScreen" : "QuickScreen einrichten"} onPress={() => router.push("/quickscreen")} />
         </List>
       </Section>
       <View style={{ paddingHorizontal: space.page, marginTop: 26 }}>

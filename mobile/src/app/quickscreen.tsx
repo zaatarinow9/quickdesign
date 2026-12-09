@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { router, useLocalSearchParams } from "expo-router";
+import { useT } from "@/lib/i18n";
+import { tone as tones, useColors } from "@/lib/theme";
+import { Badge, Button, Card, Field, haptic, Icon, Item, List, Page, Section, Txt } from "@/components/ui";
+import { qsWifi } from "../../modules/qs-wifi";
+
+/** Daten aus dem QR-Code der Box: quickdesign24.de/qs#s=<ssid>&p=<pass>&t=<typ>&h=<ip:port> */
+type Box = { s: string; p: string; t: string; h: string };
+type Net = { ssid: string; level: number; secure: boolean };
+type Step = "scan" | "join" | "list" | "pass" | "send" | "done" | "error";
+
+const L = {
+  de: {
+    title: "QuickScreen einrichten",
+    scanTitle: "QR-Code der Box scannen",
+    scanHint: "Halte das Handy auf den QR-Code, der auf dem Fernseher angezeigt wird.",
+    camNeeded: "Für das Scannen braucht die App Zugriff auf die Kamera.",
+    camAllow: "Kamera erlauben",
+    badQr: "Das ist kein QuickScreen-Code.",
+    join: "Verbinde mit der Box …",
+    joinHint: "iOS fragt gleich, ob du dich mit dem WLAN der Box verbinden willst – tippe auf „Verbinden“.",
+    choose: "WLAN für die Box auswählen",
+    chooseHint: "Mit welchem Netzwerk soll sich die Box verbinden?",
+    reload: "Neu laden",
+    other: "Anderes Netzwerk …",
+    otherName: "Name des WLANs",
+    open: "offen",
+    locked: "Passwort",
+    pass: "WLAN-Passwort",
+    passHint: "Das Passwort wird nur an die Box geschickt.",
+    connect: "Box verbinden",
+    short: "Das Passwort ist zu kurz (mindestens 8 Zeichen).",
+    send: "Sende an die Box …",
+    done: "Fertig!",
+    doneHint: "Die Box verbindet sich jetzt mit „{n}“. In ein paar Sekunden erscheint der Inhalt auf dem Fernseher. Falls das Passwort falsch war, zeigt die Box wieder den QR-Code.",
+    finish: "Schließen",
+    again: "Nochmal versuchen",
+    failJoin: "Keine Verbindung zur Box. Steht das Handy nah genug an der Box?",
+    denied: "Verbindung abgelehnt. Bitte erneut versuchen und „Verbinden“ wählen.",
+    noNative: "Automatisches Verbinden geht in dieser Version nicht. Verbinde dich in den iPhone-Einstellungen mit dem WLAN „{n}“ (Passwort: {p}) und tippe dann auf „Nochmal versuchen“.",
+    failSend: "Die Box hat nicht geantwortet. Bitte nochmal versuchen.",
+    none: "Die Box hat keine WLANs gefunden. Tippe auf „Anderes Netzwerk …“.",
+  },
+  ar: {
+    title: "إعداد QuickScreen",
+    scanTitle: "امسح رمز QR الخاص بالجهاز",
+    scanHint: "وجّه الهاتف نحو رمز QR الظاهر على الشاشة.",
+    camNeeded: "يحتاج التطبيق إلى الكاميرا لمسح الرمز.",
+    camAllow: "السماح بالكاميرا",
+    badQr: "هذا ليس رمز QuickScreen.",
+    join: "جارٍ الاتصال بالجهاز …",
+    joinHint: "سيسألك الآيفون إن كنت تريد الاتصال بشبكة الجهاز – اضغط «اتصال».",
+    choose: "اختر شبكة الواي فاي للجهاز",
+    chooseHint: "بأي شبكة يجب أن يتصل الجهاز؟",
+    reload: "تحديث",
+    other: "شبكة أخرى …",
+    otherName: "اسم الشبكة",
+    open: "مفتوحة",
+    locked: "كلمة مرور",
+    pass: "كلمة مرور الواي فاي",
+    passHint: "تُرسل كلمة المرور إلى الجهاز فقط.",
+    connect: "توصيل الجهاز",
+    short: "كلمة المرور قصيرة (8 أحرف على الأقل).",
+    send: "جارٍ الإرسال إلى الجهاز …",
+    done: "تم!",
+    doneHint: "الجهاز يتصل الآن بـ «{n}». بعد ثوانٍ يظهر المحتوى على الشاشة. إذا كانت كلمة المرور خاطئة سيعرض الجهاز رمز QR من جديد.",
+    finish: "إغلاق",
+    again: "حاول مرة أخرى",
+    failJoin: "لا يوجد اتصال بالجهاز. هل الهاتف قريب بما يكفي؟",
+    denied: "تم رفض الاتصال. حاول مرة أخرى واختر «اتصال».",
+    noNative: "الاتصال التلقائي غير متاح في هذه النسخة. اتصل من إعدادات الآيفون بشبكة «{n}» (كلمة المرور: {p}) ثم اضغط «حاول مرة أخرى».",
+    failSend: "الجهاز لم يرد. حاول مرة أخرى.",
+    none: "لم يجد الجهاز أي شبكة. اضغط «شبكة أخرى …».",
+  },
+};
+
+/** QR-Inhalt lesen – akzeptiert die Web-Adresse mit #… oder ?… */
+function parse(data: string): Box | null {
+  const i = data.search(/[#?]/);
+  if (i < 0 || !/quickdesign24\.de\/qs|quickscreen/i.test(data)) return null;
+  const q = new URLSearchParams(data.slice(i + 1).replace(/#/g, "&"));
+  const s = q.get("s") ?? "";
+  const h = q.get("h") ?? "";
+  if (!s || !/^[\d.]+(:\d+)?$/.test(h)) return null;
+  return { s, p: q.get("p") ?? "", t: q.get("t") ?? "WPA", h };
+}
+
+async function call<T>(box: Box, path: string, body?: unknown, ms = 4000): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(`http://${box.h}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctl.signal,
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    return (await r.json()) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Signalstärke als 4 Balken */
+function Bars({ level }: { level: number }) {
+  const c = useColors();
+  const n = level >= -55 ? 4 : level >= -67 ? 3 : level >= -78 ? 2 : 1;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, height: 16 }}>
+      {[1, 2, 3, 4].map((b) => (
+        <View key={b} style={{ width: 4, height: 4 + b * 3, borderRadius: 1.5, backgroundColor: b <= n ? tones.magenta : c.line }} />
+      ))}
+    </View>
+  );
+}
+
+export default function QuickScreenSetup() {
+  const { lang } = useT();
+  const s = L[lang === "ar" ? "ar" : "de"];
+  const c = useColors();
+  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string }>();
+  const [perm, askPerm] = useCameraPermissions();
+  const [step, setStep] = useState<Step>("scan");
+  const [box, setBox] = useState<Box | null>(null);
+  const [nets, setNets] = useState<Net[]>([]);
+  const [chosen, setChosen] = useState<Net | null>(null);
+  const [manual, setManual] = useState("");
+  const [pass, setPass] = useState("");
+  const [msg, setMsg] = useState("");
+  const [hint, setHint] = useState("");
+  const [loading, setLoading] = useState(false);
+  const busy = useRef(false);
+
+  // Beim Verlassen das Box-WLAN wieder vergessen
+  useEffect(() => () => {
+    if (box) qsWifi?.leave(box.s);
+  }, [box]);
+
+  const loadNets = useCallback(async (b: Box) => {
+    setLoading(true);
+    try {
+      const info = await call<{ networks?: Net[] }>(b, "/api/info");
+      const list = (info.networks ?? []).filter((n) => n.ssid).sort((a, z) => z.level - a.level);
+      setNets(list);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const start = useCallback(
+    async (b: Box) => {
+      setBox(b);
+      setStep("join");
+      setMsg("");
+      if (qsWifi) {
+        try {
+          await qsWifi.join(b.s, b.t === "nopass" ? "" : b.p);
+        } catch (e) {
+          setMsg((e as { code?: string }).code === "E_DENIED" ? s.denied : s.failJoin);
+          setStep("error");
+          return;
+        }
+      }
+      // Das WLAN braucht ein paar Sekunden, bis die Box erreichbar ist
+      for (let i = 0; i < 12; i++) {
+        if (await loadNets(b)) {
+          haptic.success();
+          setStep("list");
+          return;
+        }
+        await sleep(1500);
+      }
+      setMsg(qsWifi ? s.failJoin : s.noNative.replace("{n}", b.s).replace("{p}", b.p || "–"));
+      setStep("error");
+    },
+    [loadNets, s],
+  );
+
+  // Aufruf per Link (z. B. von quickdesign24.de/qs)
+  useEffect(() => {
+    if (!params.s || !params.h || box) return;
+    const b: Box = { s: params.s, p: params.p ?? "", t: params.t ?? "WPA", h: params.h };
+    const id = setTimeout(() => void start(b), 0);
+    return () => clearTimeout(id);
+  }, [params.s, params.h, params.p, params.t, box, start]);
+
+  const onScan = ({ data }: { data: string }) => {
+    if (busy.current || step !== "scan") return;
+    const b = parse(data);
+    if (!b) {
+      setHint(s.badQr);
+      return;
+    }
+    busy.current = true;
+    haptic.success();
+    void start(b).finally(() => (busy.current = false));
+  };
+
+  const pick = (n: Net | null) => {
+    setChosen(n);
+    setPass("");
+    setManual("");
+    setMsg("");
+    if (n && !n.secure) void send(n, "");
+    else setStep("pass");
+  };
+
+  const send = async (n: Net, pw: string) => {
+    if (!box) return;
+    if (n.secure && pw.length < 8) {
+      setMsg(s.short);
+      return;
+    }
+    setStep("send");
+    try {
+      await call(box, "/api/connect", { ssid: n.ssid, pass: pw }, 8000);
+      haptic.success();
+      setChosen(n);
+      setStep("done");
+      qsWifi?.leave(box.s);
+    } catch {
+      setMsg(s.failSend);
+      setStep("pass");
+    }
+  };
+
+  /* ---------------------------------------------------------------- Ansichten */
+
+  if (step === "scan") {
+    return (
+      <Page back title={s.title}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 16, gap: 14 }}>
+          <View>
+            <Txt v="title">{s.scanTitle}</Txt>
+            <Txt v="meta" style={{ marginTop: 4 }}>{s.scanHint}</Txt>
+          </View>
+          <View style={{ aspectRatio: 1, borderRadius: 28, overflow: "hidden", backgroundColor: "#0B0B0F", borderCurve: "continuous" }}>
+            {perm?.granted ? (
+              <>
+                <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={onScan} />
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+                  <View style={{ width: "62%", aspectRatio: 1, borderRadius: 24, borderWidth: 3, borderColor: "#fff", opacity: 0.9 }} />
+                </View>
+              </>
+            ) : (
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 28, gap: 16 }}>
+                <Icon name="camera" size={40} color="#fff" />
+                <Txt v="body" color="#fff" center>{s.camNeeded}</Txt>
+                <Button kind="accent" label={s.camAllow} onPress={() => void askPerm()} />
+              </View>
+            )}
+          </View>
+          {hint ? (
+            <Card style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Icon name="alert-circle" size={20} color={tones.amber} />
+              <Txt v="meta" style={{ flex: 1 }}>{hint}</Txt>
+            </Card>
+          ) : null}
+          <Card style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+            <Badge icon="tv" tone="magenta" />
+            <Txt v="meta" style={{ flex: 1 }}>
+              {lang === "ar" ? "شغّل الجهاز. إذا لم يكن متصلاً بالإنترنت يظهر رمز QR على الشاشة تلقائياً." : "Box einschalten. Ohne Internet zeigt sie den QR-Code automatisch auf dem Fernseher."}
+            </Txt>
+          </Card>
+        </View>
+      </Page>
+    );
+  }
+
+  if (step === "join" || step === "send") {
+    return (
+      <Page back title={s.title}>
+        <View style={{ alignItems: "center", paddingHorizontal: 32, paddingTop: 80, gap: 18 }}>
+          <View style={{ width: 88, height: 88, borderRadius: 28, backgroundColor: `${tones.magenta}17`, alignItems: "center", justifyContent: "center" }}>
+            <ActivityIndicator size="large" color={tones.magenta} />
+          </View>
+          <Txt v="title" center>{step === "join" ? s.join : s.send}</Txt>
+          {step === "join" && qsWifi ? <Txt v="meta" center>{s.joinHint}</Txt> : null}
+        </View>
+      </Page>
+    );
+  }
+
+  if (step === "error") {
+    return (
+      <Page back title={s.title}>
+        <View style={{ alignItems: "center", paddingHorizontal: 28, paddingTop: 70, gap: 16 }}>
+          <Badge icon="wifi" tone="red" size={88} />
+          <Txt v="body" center>{msg}</Txt>
+          <Button kind="accent" label={s.again} icon="refresh" onPress={() => (box ? void start(box) : setStep("scan"))} style={{ alignSelf: "stretch", marginTop: 8 }} />
+          <Button kind="plain" label={s.scanTitle} onPress={() => { setBox(null); setHint(""); setStep("scan"); }} />
+        </View>
+      </Page>
+    );
+  }
+
+  if (step === "done") {
+    return (
+      <Page back title={s.title}>
+        <View style={{ alignItems: "center", paddingHorizontal: 28, paddingTop: 70, gap: 16 }}>
+          <Badge icon="checkmark" tone="green" size={96} />
+          <Txt v="title" center>{s.done}</Txt>
+          <Txt v="body" center color={c.text2}>{s.doneHint.replace("{n}", chosen?.ssid ?? "")}</Txt>
+          <Button kind="primary" label={s.finish} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ alignSelf: "stretch", marginTop: 12 }} />
+        </View>
+      </Page>
+    );
+  }
+
+  if (step === "pass") {
+    const n = chosen;
+    return (
+      <Page back title={s.title}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 14 }}>
+          <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Badge icon="wifi" tone="magenta" />
+            {n ? (
+              <Txt v="bodyStrong" style={{ flex: 1 }} lines={1}>{n.ssid}</Txt>
+            ) : (
+              <Field value={manual} onChangeText={setManual} placeholder={s.otherName} autoFocus style={{ flex: 1, shadowOpacity: 0, backgroundColor: c.fill }} />
+            )}
+          </Card>
+          <Field value={pass} onChangeText={setPass} placeholder={s.pass} secure autoFocus={!!n} />
+          <Txt v="meta">{s.passHint}</Txt>
+          {msg ? <Txt v="meta" color={tones.red}>{msg}</Txt> : null}
+          <Button
+            kind="accent"
+            icon="link"
+            label={s.connect}
+            disabled={!n && !manual.trim()}
+            onPress={() => void send(n ?? { ssid: manual.trim(), level: 0, secure: pass.length > 0 }, pass)}
+          />
+          <Button kind="plain" label={s.choose} onPress={() => setStep("list")} />
+        </View>
+      </Page>
+    );
+  }
+
+  // step === "list"
+  return (
+    <Page back title={s.title} actions={[{ icon: "refresh", onPress: () => box && void loadNets(box), loading }]}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
+        <Txt v="title">{s.choose}</Txt>
+        <Txt v="meta" style={{ marginTop: 4 }}>{s.chooseHint}</Txt>
+      </View>
+      <Section>
+        <List>
+          {nets.map((n) => (
+            <Item
+              key={n.ssid}
+              leading={<View style={{ width: 40, alignItems: "center" }}><Bars level={n.level} /></View>}
+              title={n.ssid}
+              subtitle={n.secure ? s.locked : s.open}
+              trailing={n.secure ? <Icon name="lock-closed" size={15} color={c.text3} /> : null}
+              onPress={() => pick(n)}
+            />
+          ))}
+          <Item icon="add" tone="gray" title={s.other} onPress={() => pick(null)} />
+        </List>
+        {!nets.length && !loading ? <Txt v="meta" style={{ marginTop: 12 }}>{s.none}</Txt> : null}
+      </Section>
+      <View style={{ height: 40 }} />
+    </Page>
+  );
+}
