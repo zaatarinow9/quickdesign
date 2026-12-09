@@ -45,7 +45,7 @@ const L = {
     again: "Nochmal versuchen",
     failJoin: "Keine Verbindung zur Box. Steht das Handy nah genug an der Box?",
     denied: "Verbindung abgelehnt. Bitte erneut versuchen und „Verbinden“ wählen.",
-    noNative: "Automatisches Verbinden geht in dieser Version nicht. Verbinde dich in den iPhone-Einstellungen mit dem WLAN „{n}“ (Passwort: {p}) und tippe dann auf „Nochmal versuchen“.",
+    noNative: "Bitte einmal in den iPhone-Einstellungen → WLAN mit „{n}“ verbinden (Passwort: {p}), dann zurück in die App und „Nochmal versuchen“ tippen.",
     failSend: "Die Box hat nicht geantwortet. Bitte nochmal versuchen.",
     none: "Die Box hat keine WLANs gefunden. Tippe auf „Anderes Netzwerk …“.",
   },
@@ -79,7 +79,7 @@ const L = {
     again: "حاول مرة أخرى",
     failJoin: "لا يوجد اتصال بالجهاز. هل الهاتف قريب بما يكفي؟",
     denied: "تم رفض الاتصال. حاول مرة أخرى واختر «اتصال».",
-    noNative: "الاتصال التلقائي غير متاح في هذه النسخة. اتصل من إعدادات الآيفون بشبكة «{n}» (كلمة المرور: {p}) ثم اضغط «حاول مرة أخرى».",
+    noNative: "اتصل مرة من إعدادات الآيفون ← واي فاي بشبكة «{n}» (كلمة المرور: {p}) ثم ارجع للتطبيق واضغط «حاول مرة أخرى».",
     failSend: "الجهاز لم يرد. حاول مرة أخرى.",
     none: "لم يجد الجهاز أي شبكة. اضغط «شبكة أخرى …».",
   },
@@ -162,13 +162,18 @@ export default function QuickScreenSetup() {
       setBox(b);
       setStep("join");
       setMsg("");
+      // automatisch verbinden, wo iOS es erlaubt – sonst verbindet man sich einmal selbst in den Einstellungen
+      let auto = false;
       if (qsWifi) {
         try {
           await qsWifi.join(b.s, b.t === "nopass" ? "" : b.p);
+          auto = true;
         } catch (e) {
-          setMsg((e as { code?: string }).code === "E_DENIED" ? s.denied : s.failJoin);
-          setStep("error");
-          return;
+          if ((e as { code?: string }).code === "E_DENIED") {
+            setMsg(s.denied);
+            setStep("error");
+            return;
+          }
         }
       }
       // Das WLAN braucht ein paar Sekunden, bis die Box erreichbar ist
@@ -180,7 +185,7 @@ export default function QuickScreenSetup() {
         }
         await sleep(1500);
       }
-      setMsg(qsWifi ? s.failJoin : s.noNative.replace("{n}", b.s).replace("{p}", b.p || "–"));
+      setMsg(auto ? s.failJoin : s.noNative.replace("{n}", b.s).replace("{p}", b.p || "–"));
       setStep("error");
     },
     [loadNets, s],
