@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { router, useLocalSearchParams } from "expo-router";
 import { useT } from "@/lib/i18n";
@@ -12,7 +13,7 @@ import { qsWifi } from "../../../modules/qs-wifi";
 /** WLAN-Einrichtung über den Box-Hotspot: quickdesign24.de/qs#s=<ssid>&p=<pass>&t=<typ>&h=<ip:port> */
 type Box = { s: string; p: string; t: string; h: string };
 type Net = { ssid: string; level: number; secure: boolean };
-type Step = "scan" | "join" | "list" | "pass" | "send" | "claim" | "done" | "error";
+type Step = "scan" | "join" | "manual" | "list" | "pass" | "send" | "claim" | "done" | "error";
 
 const L = {
   de: {
@@ -23,6 +24,14 @@ const L = {
     camAllow: "Kamera erlauben",
     badQr: "Das ist kein QuickScreen-Code.",
     claim: "Box wird gekoppelt …",
+    mTitle: "Mit dem WLAN der Box verbinden",
+    mHint: "Nur einmal nötig: iPhone-Einstellungen → WLAN → dieses Netzwerk wählen. Danach zurück in die App – es geht automatisch weiter.",
+    mNet: "WLAN-Name",
+    mPass: "Passwort",
+    copy: "Kopieren",
+    copied: "Kopiert ✓",
+    settings: "Einstellungen öffnen",
+    waiting: "Warte auf Verbindung zur Box …",
     expired: "Der Code ist abgelaufen. Bitte auf der Fernbedienung 2× „1“ drücken und den neuen Code scannen.",
     control: "Box steuern",
     join: "Verbinde mit der Box …",
@@ -57,6 +66,14 @@ const L = {
     camAllow: "السماح بالكاميرا",
     badQr: "هذا ليس رمز QuickScreen.",
     claim: "جارٍ ربط الجهاز …",
+    mTitle: "اتصل بشبكة واي فاي الجهاز",
+    mHint: "مرة واحدة فقط: إعدادات الآيفون ← واي فاي ← اختر هذه الشبكة. ثم ارجع للتطبيق – يكمل تلقائياً.",
+    mNet: "اسم الشبكة",
+    mPass: "كلمة المرور",
+    copy: "نسخ",
+    copied: "تم النسخ ✓",
+    settings: "فتح الإعدادات",
+    waiting: "بانتظار الاتصال بالجهاز …",
     expired: "انتهت صلاحية الرمز. اضغط 1 مرتين على الريموت وامسح الرمز الجديد.",
     control: "التحكم بالجهاز",
     join: "جارٍ الاتصال بالجهاز …",
@@ -113,6 +130,32 @@ function Bars({ level }: { level: number }) {
       {[1, 2, 3, 4].map((b) => (
         <View key={b} style={{ width: 4, height: 4 + b * 3, borderRadius: 1.5, backgroundColor: b <= n ? tones.magenta : c.line }} />
       ))}
+    </View>
+  );
+}
+
+/** Zeile mit Wert und Kopieren-Knopf */
+function CopyRow({ label, value, copy, copied }: { label: string; value: string; copy: string; copied: string }) {
+  const c = useColors();
+  const [done, setDone] = useState(false);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt v="caption">{label}</Txt>
+        <Txt v="bodyStrong" selectable style={{ fontVariant: ["tabular-nums"] }}>{value}</Txt>
+      </View>
+      <Pressable
+        hitSlop={8}
+        onPress={() => {
+          void Clipboard.setStringAsync(value);
+          haptic.success();
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        }}
+        style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: done ? `${tones.green}22` : c.fill, opacity: pressed ? 0.7 : 1 })}
+      >
+        <Txt v="label" color={done ? tones.green : tones.magenta}>{done ? copied : copy}</Txt>
+      </Pressable>
     </View>
   );
 }
@@ -177,7 +220,7 @@ export default function QuickScreenSetup() {
         }
       }
       // Das WLAN braucht ein paar Sekunden, bis die Box erreichbar ist
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < (auto ? 12 : 2); i++) {
         if (await loadNets(b)) {
           haptic.success();
           setStep("list");
@@ -185,11 +228,36 @@ export default function QuickScreenSetup() {
         }
         await sleep(1500);
       }
-      setMsg(auto ? s.failJoin : s.noNative.replace("{n}", b.s).replace("{p}", b.p || "–"));
-      setStep("error");
+      if (auto) {
+        setMsg(s.failJoin);
+        setStep("error");
+      } else {
+        // ohne automatische Verbindung: Anleitung zeigen und im Hintergrund weiter auf die Box warten
+        setStep("manual");
+      }
     },
     [loadNets, s],
   );
+
+  // Anleitung offen: alle 2 s (und sofort beim Zurückkehren in die App) prüfen, ob die Box erreichbar ist
+  useEffect(() => {
+    if (step !== "manual" || !box) return;
+    let live = true;
+    const check = async () => {
+      if (live && (await loadNets(box)) && live) {
+        live = false;
+        haptic.success();
+        setStep("list");
+      }
+    };
+    const t = setInterval(() => void check(), 2000);
+    const sub = AppState.addEventListener("change", (a) => a === "active" && void check());
+    return () => {
+      live = false;
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [step, box, loadNets]);
 
   // Kopplungs-Code der Box → Handy darf die Box steuern
   const pair = useCallback(
@@ -317,7 +385,30 @@ export default function QuickScreenSetup() {
             <ActivityIndicator size="large" color={tones.magenta} />
           </View>
           <Txt v="title" center>{step === "join" ? s.join : step === "claim" ? s.claim : s.send}</Txt>
-          {step === "join" && qsWifi ? <Txt v="meta" center>{s.joinHint}</Txt> : null}
+        </View>
+      </Page>
+    );
+  }
+
+  if (step === "manual" && box) {
+    return (
+      <Page back title={s.title}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 20, gap: 14 }}>
+          <View style={{ alignItems: "center", gap: 10, paddingVertical: 8 }}>
+            <Badge icon="wifi" tone="magenta" size={72} />
+            <Txt v="title" center>{s.mTitle}</Txt>
+            <Txt v="meta" center>{s.mHint}</Txt>
+          </View>
+          <Card padded={false} style={{ overflow: "hidden" }}>
+            <CopyRow label={s.mNet} value={box.s} copy={s.copy} copied={s.copied} />
+            {box.p ? <View style={{ height: 1, backgroundColor: c.line, marginStart: 16 }} /> : null}
+            {box.p ? <CopyRow label={s.mPass} value={box.p} copy={s.copy} copied={s.copied} /> : null}
+          </Card>
+          <Button kind="accent" icon="settings" label={s.settings} onPress={() => void Clipboard.setStringAsync(box.p).then(() => Linking.openSettings())} />
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 10 }}>
+            <ActivityIndicator color={tones.magenta} />
+            <Txt v="meta">{s.waiting}</Txt>
+          </View>
         </View>
       </Page>
     );
