@@ -21,7 +21,8 @@
         "NSLocalNetworkUsageDescription": "QuickDesign Team verbindet sich im lokalen Netzwerk mit der QuickScreen-Box, um sie einzurichten.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
-        }
+        },
+        "NSMicrophoneUsageDescription": "QuickDesign Team nutzt das Mikrofon nur, wenn du selbst ein Video mit Ton aufnimmst."
       }
     },
     "android": {
@@ -61,15 +62,14 @@
         {
           "photosPermission": "QuickDesign Team braucht Zugriff auf deine Fotos, um Dateien für Aufträge hochzuladen.",
           "cameraPermission": "QuickDesign Team nutzt die Kamera, um Fotos von Aufträgen aufzunehmen und den QR-Code der QuickScreen-Box zu scannen.",
-          "microphonePermission": false
+          "microphonePermission": "QuickDesign Team nutzt das Mikrofon nur, wenn du selbst ein Video mit Ton aufnimmst."
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "QuickDesign Team nutzt die Kamera, um den QR-Code der QuickScreen-Box zu scannen und Fotos von Aufträgen aufzunehmen.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
+          "microphonePermission": "QuickDesign Team nutzt das Mikrofon nur, wenn du selbst ein Video mit Ton aufnimmst."
         }
       ]
     ],
