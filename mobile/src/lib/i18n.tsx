@@ -8,6 +8,7 @@ const de = {
   appName: "QuickDesign Team",
   tabs: { home: "Start", inquiries: "Anfragen", customers: "Kunden", work: "Termine", files: "Dateien", more: "Mehr" },
   common: {
+    back: "Zurück",
     loading: "Lädt …",
     retry: "Erneut versuchen",
     error: "Das hat nicht geklappt.",
@@ -269,6 +270,7 @@ const de = {
       week: "Diese Woche",
       weekText: (n: number, d: number) => `${n} Termine · ${d} erledigt`,
       clockIn: "Einstempeln",
+      notIn: "Noch nicht eingestempelt",
       clockedIn: "Eingestempelt",
       since: "seit",
       pause: "Pause",
@@ -385,6 +387,7 @@ const ar: Dict = {
   appName: "فريق QuickDesign",
   tabs: { home: "الرئيسية", inquiries: "الاستفسارات", customers: "الزبائن", work: "المواعيد", files: "الملفات", more: "المزيد" },
   common: {
+    back: "رجوع",
     loading: "جارٍ التحميل…",
     retry: "إعادة المحاولة",
     error: "حدث خطأ.",
@@ -646,6 +649,7 @@ const ar: Dict = {
       week: "هذا الأسبوع",
       weekText: (n: number, d: number) => `${n} مواعيد · ${d} منجزة`,
       clockIn: "بدء الدوام",
+      notIn: "لم تبدأ الدوام بعد",
       clockedIn: "في الدوام",
       since: "منذ",
       pause: "استراحة",

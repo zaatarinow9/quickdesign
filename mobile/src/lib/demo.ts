@@ -129,6 +129,22 @@ export function demoApi(path: string): unknown {
       items: measureItems,
     };
   if (p === "/notes") return { items: notes };
+  if (p === "/appointments" || p.startsWith("/appointments/")) {
+    const at = (h: number, m = 0, d = 0) => { const x = new Date(now + d * 864e5); x.setHours(h, m, 0, 0); return x.toISOString(); };
+    const mk = (n: number, title: string, kind: string, d: number, h: number, dur: number, extra: Record<string, unknown> = {}) => ({ id: id(80 + n), title, kind, starts_at: at(h, 0, d), ends_at: at(h + dur, 0, d), status: "geplant", staff: [], customer_id: null, contact_name: "Restaurant Al-Rawda", contact_phone: "+49 681 123456", location: "Bahnhofstraße 5, Saarbrücken", agenda: null, notes: null, packlist: [], completion: null, ...extra });
+    const list = [
+      mk(1, "Aufmaß Schaufenster", "aufmass", 0, 22, 1),
+      mk(2, "Leuchtreklame anbringen", "montage", 0, 23, 1, { contact_name: "Barber Shop", packlist: [{ id: "a", name: "Visitenkarten", qty: "500", group: "kunde", icon: "visitenkarten", done: true }, { id: "b", name: "Banner", qty: "2", group: "kunde", icon: "banner", done: false }, { id: "c", name: "Akkuschrauber", qty: null, group: "werkzeug", icon: "bohrer", done: false }] }),
+      mk(3, "Beratung Speisekarte", "beratung", 1, 10, 1, { contact_name: "Café Lina" }),
+      mk(4, "2 Banner abholen", "abholung", 1, 14, 1, { contact_name: "Café Lina" }),
+      mk(5, "Folie liefern", "lieferung", 2, 9, 1, { contact_name: "Bäckerei Sonne" }),
+      mk(6, "Schild montieren", "montage", 3, 8, 3, { contact_name: "Kiosk Yildiz" }),
+    ];
+    if (p.startsWith("/appointments/")) return { item: list.find((x) => p.endsWith(x.id)) ?? list[1] };
+    return { items: list.map((item) => ({ source: "termin", item })), from: "", days: 14 };
+  }
+  if (p === "/stats") return { months: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((key, i) => ({ key, cents: [820000, 910000, 760000, 1040000, 980000, 1210000, 1150000, 640000][i] })), month: { cents: 640000, change: -12 }, week: { appointments: 4, montage: 2, measurements: 3, pickups: 2, done: 1, total: 6 }, team: [{ email: "a@x", name: "Ammar", avatar: null, done: 2, total: 4 }, { email: "m@x", name: "Mahmoud", avatar: null, done: 1, total: 3 }], invoices: { count: 5, cents: 342000, overdue: 1 } };
+  if (p === "/time") return { entry: { id: "t", started_at: new Date(now - 2.5 * 3600e3).toISOString(), paused_at: null, paused_seconds: 0 } };
   if (p === "/documents") return { items: [] };
   return { ok: true };
 }

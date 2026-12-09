@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { fmt, useT } from "@/lib/i18n";
 import { brand, font, radius, space, useColors } from "@/lib/theme";
 import { apptPhone, apptWho, kindStyle, localDate, localTime, mapsUrl, todayLocal, type CalItem } from "@/lib/appointments";
-import { Card, FadeIn, haptic, Icon, Item, List, Page, Press, Section, Txt, type IconName } from "@/components/ui";
+import { Card, FadeIn, haptic, Icon, Item, List, Page, Press, ProfileButton, Section, Txt, type IconName } from "@/components/ui";
 import { Notes } from "@/components/notes";
 import { call, openUrl } from "@/components/contact";
 
@@ -61,9 +61,9 @@ export default function Home() {
   };
 
   const tiles: { icon: IconName; label: string; color: string; onPress: () => void }[] = [
-    { icon: "resize", label: t.x.tabs.aufmass, color: brand.magenta, onPress: () => router.push("/aufmass/new") },
+    { icon: "pencil", label: t.x.tabs.aufmass, color: brand.magenta, onPress: () => router.push("/aufmass/new") },
     { icon: "calendar", label: t.x.tabs.termine, color: "#1572a8", onPress: () => router.navigate("/termine") },
-    { icon: "construct", label: t.x.tabs.montage, color: "#6741c9", onPress: () => router.navigate("/montage") },
+    { icon: "build", label: t.x.tabs.montage, color: "#6741c9", onPress: () => router.navigate("/montage") },
     { icon: "people", label: t.x.home.customers, color: "#18794e", onPress: () => router.push("/customers") },
   ];
 
@@ -76,7 +76,8 @@ export default function Home() {
     <Page
       title={`${t.x.home.hello}${first ? ` ${first}` : ""}`}
       subtitle={f.weekday(today)}
-      profile
+      small
+      lead={<ProfileButton size={44} />}
       actions={[{ icon: "notifications-outline", onPress: () => router.push("/notifications"), badge: unread }]}
       refreshing={appts.refreshing}
       onRefresh={() => {
@@ -90,9 +91,11 @@ export default function Home() {
       {/* Stempeluhr */}
       <FadeIn index={0} style={{ paddingHorizontal: space.page, marginTop: 12 }}>
         <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: entry ? (entry.paused_at ? brand.amber : brand.green) : c.text3, marginHorizontal: 3 }} />
+          <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: `${entry ? (entry.paused_at ? brand.amber : brand.green) : c.text3}33`, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: entry ? (entry.paused_at ? brand.amber : brand.green) : c.text3 }} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Txt v="bodyStrong">{entry ? (entry.paused_at ? t.x.home.onPause : t.x.home.clockedIn) : t.x.home.clockIn}</Txt>
+            <Txt v="bodyStrong">{entry ? (entry.paused_at ? t.x.home.onPause : t.x.home.clockedIn) : t.x.home.notIn}</Txt>
             {entry ? <Txt v="meta">{`${t.x.home.since} ${localTime(entry.started_at)} · ${hm(worked)} Std.`}</Txt> : null}
           </View>
           {entry ? (
@@ -173,22 +176,22 @@ export default function Home() {
       {laterToday.length ? (
         <FadeIn index={3}>
           <Section title={t.x.home.later} action={{ label: t.common.seeAll, onPress: () => router.navigate("/termine") }}>
-            <List>
-              {laterToday.map((it) => {
+            <Card padded={false}>
+              {laterToday.map((it, i) => {
                 const kind = it.source === "termin" ? it.item.kind : "montage";
                 const k = kindStyle[kind as keyof typeof kindStyle] ?? kindStyle.sonstiges;
                 return (
-                  <Item
-                    key={`${it.source}-${it.item.id}`}
-                    icon={k.icon}
-                    title={it.item.title}
-                    subtitle={it.source === "termin" ? apptWho(it.item) : it.item.who}
-                    value={localTime(it.item.starts_at)}
-                    onPress={() => openItem(it)}
-                  />
+                  <Press key={`${it.source}-${it.item.id}`} onPress={() => openItem(it)} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+                    <View style={{ width: 4, alignSelf: "stretch", borderRadius: 2, backgroundColor: k.color }} />
+                    <Txt v="bodyStrong" style={{ width: 48, fontVariant: ["tabular-nums"] }}>{localTime(it.item.starts_at)}</Txt>
+                    <View style={{ flex: 1 }}>
+                      <Txt v="bodyStrong" lines={1}>{it.item.title}</Txt>
+                      <Txt v="meta" lines={1}>{it.source === "termin" ? [apptWho(it.item), it.item.location].filter(Boolean).join(" · ") : it.item.who}</Txt>
+                    </View>
+                  </Press>
                 );
               })}
-            </List>
+            </Card>
           </Section>
         </FadeIn>
       ) : null}
@@ -205,7 +208,7 @@ export default function Home() {
       ) : null}
 
       {/* Übersicht (Chef/Admin) */}
-      {me?.full && stats.data ? (
+      {me?.full && stats.data?.week ? (
         <FadeIn index={5}>
           <Section>
             <List>

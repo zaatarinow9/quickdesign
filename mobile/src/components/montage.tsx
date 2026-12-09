@@ -74,16 +74,18 @@ export function PackList({ items, onToggle }: { items: PackItem[]; onToggle: (id
             {kunde.map((p) => {
               const col = packColor(p);
               return (
-                <Press key={p.id} onPress={() => onToggle(p.id)} style={{ width: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 18, backgroundColor: c.card, borderWidth: 2, borderColor: p.done ? VIOLET : "transparent" }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${col}18`, alignItems: "center", justifyContent: "center" }}>
-                    <Icon name={packIcon(p)} size={20} color={col} />
+                <Press key={p.id} onPress={() => onToggle(p.id)} style={{ width: "48%", flexGrow: 1, gap: 10, padding: 12, borderRadius: 18, backgroundColor: c.card, borderWidth: 2, borderColor: p.done ? VIOLET : "transparent" }}>
+                  <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: `${col}18`, alignItems: "center", justifyContent: "center" }}>
+                      <Icon name={packIcon(p)} size={20} color={col} />
+                    </View>
+                    <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: p.done ? VIOLET : c.text3, backgroundColor: p.done ? VIOLET : "transparent", alignItems: "center", justifyContent: "center" }}>
+                      {p.done ? <Icon name="checkmark" size={14} color="#fff" /> : null}
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Txt v="label" lines={1}>{p.name}</Txt>
-                    {p.qty ? <Txt v="caption" lines={1}>{p.qty}</Txt> : null}
-                  </View>
-                  <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: p.done ? VIOLET : c.text3, backgroundColor: p.done ? VIOLET : "transparent", alignItems: "center", justifyContent: "center" }}>
-                    {p.done ? <Icon name="checkmark" size={13} color="#fff" /> : null}
+                  <View>
+                    <Txt v="bodyStrong" lines={2}>{p.name}</Txt>
+                    {p.qty ? <Txt v="meta" lines={1}>{p.qty}</Txt> : null}
                   </View>
                 </Press>
               );

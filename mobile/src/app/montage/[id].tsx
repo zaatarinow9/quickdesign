@@ -72,11 +72,11 @@ export default function MontageDetail() {
         </Section>
       </FadeIn>
 
+      {a.staff.length ? (
       <FadeIn index={2}>
         <Section title={t.x.montage.team}>
           <Card style={{ gap: 12 }}>
-            {a.staff.length ? (
-              a.staff.map((e) => {
+            {a.staff.map((e) => {
                 const m = data.team.find((x) => x.email === e);
                 return (
                   <View key={e} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -84,13 +84,11 @@ export default function MontageDetail() {
                     <Txt v="bodyStrong">{m?.name ?? e}</Txt>
                   </View>
                 );
-              })
-            ) : (
-              <Txt v="meta">–</Txt>
-            )}
+              })}
           </Card>
         </Section>
       </FadeIn>
+      ) : null}
 
       <FadeIn index={3}>
         <Section title={t.x.montage.details}>

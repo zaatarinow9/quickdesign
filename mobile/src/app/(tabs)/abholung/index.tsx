@@ -43,7 +43,7 @@ export default function Abholung() {
 
   const day = (iso: string) => {
     const d = localDate(iso);
-    return d === todayLocal() ? t.x.montage.today : f.weekday(d);
+    return d === todayLocal() ? t.x.montage.today : f.weekday(d).split(",")[0];
   };
 
   return (

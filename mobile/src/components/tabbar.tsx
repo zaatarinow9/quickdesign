@@ -11,8 +11,8 @@ import { Icon, type IconName, shadow } from "./ui";
 const ICONS: Record<string, [IconName, IconName]> = {
   "(home)": ["home-outline", "home"],
   termine: ["calendar-outline", "calendar"],
-  montage: ["construct-outline", "construct"],
-  aufmass: ["resize-outline", "resize"],
+  montage: ["build-outline", "build"],
+  aufmass: ["pencil-outline", "pencil"],
   abholung: ["cube-outline", "cube"],
 };
 /** versteckte Reiter → welcher sichtbare Reiter hervorgehoben wird */
