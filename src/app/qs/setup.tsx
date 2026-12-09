@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 
 type Box = { s: string; p: string; t: string; h: string };
+type Pair = { c: string; r: string };
 
-function read(): Box | null {
+function read(): Box | Pair | null {
   const q = new URLSearchParams(window.location.hash.slice(1));
+  const c = q.get("c") ?? "";
+  const r = q.get("r") ?? "";
+  if (/^[A-Za-z0-9]{8,32}$/.test(c) && /^[a-f0-9]{16,96}$/.test(r)) return { c, r };
   const s = q.get("s") ?? "";
   const h = q.get("h") ?? "";
   if (!s || !/^[\d.]+(:\d+)?$/.test(h)) return null;
@@ -26,13 +30,14 @@ function Copy({ value }: { value: string }) {
 }
 
 export function Setup() {
-  const [box, setBox] = useState<Box | null | undefined>(undefined);
+  const [box, setBox] = useState<Box | Pair | null | undefined>(undefined);
   useEffect(() => {
     const id = setTimeout(() => setBox(read()), 0);
     return () => clearTimeout(id);
   }, []);
 
   const app = box ? `quickdesign-team://quickscreen?${new URLSearchParams(box).toString()}` : "";
+  const pairing = !!box && "c" in box;
 
   return (
     <main className="min-h-dvh bg-[#F4F4F6] px-5 py-10 text-neutral-900">
@@ -50,7 +55,18 @@ export function Setup() {
             <p className="font-semibold">Dieser Link ist unvollständig.</p>
             <p className="mt-1 text-neutral-600">Bitte den QR-Code auf dem Fernseher nochmal scannen.</p>
           </div>
-        ) : box ? (
+        ) : box && pairing ? (
+          <>
+            <a href={app} className="block rounded-3xl bg-[#E0177F] p-5 text-center text-lg font-semibold text-white shadow-sm active:opacity-80">
+              Box mit der QuickDesign-App koppeln
+            </a>
+            <div className="rounded-3xl bg-white p-6 shadow-sm">
+              <p className="font-semibold">So geht&apos;s</p>
+              <p className="mt-2 text-neutral-600">Tippe auf den Knopf oben – die App öffnet sich und koppelt die Box mit deinem Handy. Danach kannst du WLAN, Neustart und Bildschirm aus/an direkt vom Handy steuern.</p>
+              <p className="mt-3 text-sm text-neutral-500">Der Code gilt 15 Minuten.</p>
+            </div>
+          </>
+        ) : box && "s" in box ? (
           <>
             <a href={app} className="block rounded-3xl bg-[#E0177F] p-5 text-center text-lg font-semibold text-white shadow-sm active:opacity-80">
               In der QuickDesign-App öffnen

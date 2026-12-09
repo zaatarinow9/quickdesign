@@ -5,21 +5,26 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useT } from "@/lib/i18n";
 import { tone as tones, useColors } from "@/lib/theme";
 import { Badge, Button, Card, Field, haptic, Icon, Item, List, Page, Section, Txt } from "@/components/ui";
-import { qsWifi } from "../../modules/qs-wifi";
+import { useAuth } from "@/lib/auth";
+import { claim, fromParams, newToken, parseQr, QsError, saveBox } from "@/lib/quickscreen";
+import { qsWifi } from "../../../modules/qs-wifi";
 
-/** Daten aus dem QR-Code der Box: quickdesign24.de/qs#s=<ssid>&p=<pass>&t=<typ>&h=<ip:port> */
+/** WLAN-Einrichtung über den Box-Hotspot: quickdesign24.de/qs#s=<ssid>&p=<pass>&t=<typ>&h=<ip:port> */
 type Box = { s: string; p: string; t: string; h: string };
 type Net = { ssid: string; level: number; secure: boolean };
-type Step = "scan" | "join" | "list" | "pass" | "send" | "done" | "error";
+type Step = "scan" | "join" | "list" | "pass" | "send" | "claim" | "done" | "error";
 
 const L = {
   de: {
     title: "QuickScreen einrichten",
     scanTitle: "QR-Code der Box scannen",
-    scanHint: "Halte das Handy auf den QR-Code, der auf dem Fernseher angezeigt wird.",
+    scanHint: "WLAN-Einrichtung oder Kopplungs-Code – halte das Handy auf den QR-Code auf dem Fernseher.",
     camNeeded: "Für das Scannen braucht die App Zugriff auf die Kamera.",
     camAllow: "Kamera erlauben",
     badQr: "Das ist kein QuickScreen-Code.",
+    claim: "Box wird gekoppelt …",
+    expired: "Der Code ist abgelaufen. Bitte auf der Fernbedienung 2× „1“ drücken und den neuen Code scannen.",
+    control: "Box steuern",
     join: "Verbinde mit der Box …",
     joinHint: "iOS fragt gleich, ob du dich mit dem WLAN der Box verbinden willst – tippe auf „Verbinden“.",
     choose: "WLAN für die Box auswählen",
@@ -51,6 +56,9 @@ const L = {
     camNeeded: "يحتاج التطبيق إلى الكاميرا لمسح الرمز.",
     camAllow: "السماح بالكاميرا",
     badQr: "هذا ليس رمز QuickScreen.",
+    claim: "جارٍ ربط الجهاز …",
+    expired: "انتهت صلاحية الرمز. اضغط 1 مرتين على الريموت وامسح الرمز الجديد.",
+    control: "التحكم بالجهاز",
     join: "جارٍ الاتصال بالجهاز …",
     joinHint: "سيسألك الآيفون إن كنت تريد الاتصال بشبكة الجهاز – اضغط «اتصال».",
     choose: "اختر شبكة الواي فاي للجهاز",
@@ -76,17 +84,6 @@ const L = {
     none: "لم يجد الجهاز أي شبكة. اضغط «شبكة أخرى …».",
   },
 };
-
-/** QR-Inhalt lesen – akzeptiert die Web-Adresse mit #… oder ?… */
-function parse(data: string): Box | null {
-  const i = data.search(/[#?]/);
-  if (i < 0 || !/quickdesign24\.de\/qs|quickscreen/i.test(data)) return null;
-  const q = new URLSearchParams(data.slice(i + 1).replace(/#/g, "&"));
-  const s = q.get("s") ?? "";
-  const h = q.get("h") ?? "";
-  if (!s || !/^[\d.]+(:\d+)?$/.test(h)) return null;
-  return { s, p: q.get("p") ?? "", t: q.get("t") ?? "WPA", h };
-}
 
 async function call<T>(box: Box, path: string, body?: unknown, ms = 4000): Promise<T> {
   const ctl = new AbortController();
@@ -124,7 +121,11 @@ export default function QuickScreenSetup() {
   const { lang } = useT();
   const s = L[lang === "ar" ? "ar" : "de"];
   const c = useColors();
-  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string }>();
+  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string; c?: string; r?: string }>();
+  const { state: auth } = useAuth();
+  const me = auth.status === "ready" ? auth.me : null;
+  const phone = `${me?.name?.split(" ")[0] ?? "iPhone"} · QuickDesign`;
+  const [boxCode, setBoxCode] = useState<string | null>(null);
   const [perm, askPerm] = useCameraPermissions();
   const [step, setStep] = useState<Step>("scan");
   const [box, setBox] = useState<Box | null>(null);
@@ -185,24 +186,45 @@ export default function QuickScreenSetup() {
     [loadNets, s],
   );
 
+  // Kopplungs-Code der Box → Handy darf die Box steuern
+  const pair = useCallback(
+    async (c: string, r: string) => {
+      setStep("claim");
+      setMsg("");
+      try {
+        const res = await claim(c, r, phone);
+        await saveBox({ code: res.code, token: res.token, name: "QuickScreen" });
+        haptic.success();
+        router.replace({ pathname: "/quickscreen/[code]", params: { code: res.code } });
+      } catch (e) {
+        setMsg(e instanceof QsError && (e.code === "expired" || e.code === "auth") ? s.expired : s.failSend);
+        setStep("error");
+      }
+    },
+    [phone, s],
+  );
+
   // Aufruf per Link (z. B. von quickdesign24.de/qs)
+  const linked = useRef(false);
   useEffect(() => {
-    if (!params.s || !params.h || box) return;
-    const b: Box = { s: params.s, p: params.p ?? "", t: params.t ?? "WPA", h: params.h };
-    const id = setTimeout(() => void start(b), 0);
+    if (linked.current) return;
+    const q = fromParams(params);
+    if (!q) return;
+    linked.current = true;
+    const id = setTimeout(() => void (q.kind === "pair" ? pair(q.c, q.r) : start(q)), 0);
     return () => clearTimeout(id);
-  }, [params.s, params.h, params.p, params.t, box, start]);
+  }, [params, pair, start]);
 
   const onScan = ({ data }: { data: string }) => {
     if (busy.current || step !== "scan") return;
-    const b = parse(data);
-    if (!b) {
+    const q = parseQr(data);
+    if (!q) {
       setHint(s.badQr);
       return;
     }
     busy.current = true;
     haptic.success();
-    void start(b).finally(() => (busy.current = false));
+    void (q.kind === "pair" ? pair(q.c, q.r) : start(q)).finally(() => (busy.current = false));
   };
 
   const pick = (n: Net | null) => {
@@ -222,7 +244,13 @@ export default function QuickScreenSetup() {
     }
     setStep("send");
     try {
-      await call(box, "/api/connect", { ssid: n.ssid, pass: pw }, 8000);
+      // eigener Kopplungs-Schlüssel geht über den Box-Hotspot direkt an die Box – danach kann das Handy die Box steuern
+      const token = newToken();
+      const res = await call<{ ok?: boolean; code?: string }>(box, "/api/connect", { ssid: n.ssid, pass: pw, pair: token, name: phone }, 8000);
+      if (res.code) {
+        await saveBox({ code: res.code, token, name: "QuickScreen" });
+        setBoxCode(res.code);
+      }
       haptic.success();
       setChosen(n);
       setStep("done");
@@ -276,14 +304,14 @@ export default function QuickScreenSetup() {
     );
   }
 
-  if (step === "join" || step === "send") {
+  if (step === "join" || step === "send" || step === "claim") {
     return (
       <Page back title={s.title}>
         <View style={{ alignItems: "center", paddingHorizontal: 32, paddingTop: 80, gap: 18 }}>
           <View style={{ width: 88, height: 88, borderRadius: 28, backgroundColor: `${tones.magenta}17`, alignItems: "center", justifyContent: "center" }}>
             <ActivityIndicator size="large" color={tones.magenta} />
           </View>
-          <Txt v="title" center>{step === "join" ? s.join : s.send}</Txt>
+          <Txt v="title" center>{step === "join" ? s.join : step === "claim" ? s.claim : s.send}</Txt>
           {step === "join" && qsWifi ? <Txt v="meta" center>{s.joinHint}</Txt> : null}
         </View>
       </Page>
@@ -297,7 +325,7 @@ export default function QuickScreenSetup() {
           <Badge icon="wifi" tone="red" size={88} />
           <Txt v="body" center>{msg}</Txt>
           <Button kind="accent" label={s.again} icon="refresh" onPress={() => (box ? void start(box) : setStep("scan"))} style={{ alignSelf: "stretch", marginTop: 8 }} />
-          <Button kind="plain" label={s.scanTitle} onPress={() => { setBox(null); setHint(""); setStep("scan"); }} />
+          <Button kind="plain" label={s.scanTitle} onPress={() => { setBox(null); setHint(""); linked.current = true; setStep("scan"); }} />
         </View>
       </Page>
     );
@@ -310,7 +338,10 @@ export default function QuickScreenSetup() {
           <Badge icon="checkmark" tone="green" size={96} />
           <Txt v="title" center>{s.done}</Txt>
           <Txt v="body" center color={c.text2}>{s.doneHint.replace("{n}", chosen?.ssid ?? "")}</Txt>
-          <Button kind="primary" label={s.finish} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ alignSelf: "stretch", marginTop: 12 }} />
+          {boxCode ? (
+            <Button kind="accent" icon="tv" label={s.control} onPress={() => router.replace({ pathname: "/quickscreen/[code]", params: { code: boxCode } })} style={{ alignSelf: "stretch", marginTop: 12 }} />
+          ) : null}
+          <Button kind={boxCode ? "plain" : "primary"} label={s.finish} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ alignSelf: boxCode ? "center" : "stretch", marginTop: boxCode ? 0 : 12 }} />
         </View>
       </Page>
     );
