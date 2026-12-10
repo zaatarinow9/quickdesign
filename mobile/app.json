@@ -23,6 +23,9 @@
           "NSAllowsLocalNetworking": true
         },
         "NSMicrophoneUsageDescription": "QuickDesign Team nutzt das Mikrofon nur, wenn du selbst ein Video mit Ton aufnimmst."
+      },
+      "entitlements": {
+        "com.apple.developer.networking.HotspotConfiguration": true
       }
     },
     "android": {
