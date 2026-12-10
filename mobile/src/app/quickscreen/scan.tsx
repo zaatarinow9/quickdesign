@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import { tone as tones, useColors } from "@/lib/theme";
 import { Badge, Button, Card, Field, haptic, Icon, Item, List, Page, Section, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { claim, claimSticker, fromParams, newToken, parseQr, QsError, saveBox, type QsQr } from "@/lib/quickscreen";
+import { claim, claimSticker, fromParams, newToken, parseQr, QsError, saveBox, status, type QsQr } from "@/lib/quickscreen";
 import { qsWifi } from "../../../modules/qs-wifi";
 
 /** WLAN-Einrichtung über den Box-Hotspot: quickdesign24.de/qs#s=<ssid>&p=<pass>&t=<typ>&h=<ip:port> */
@@ -295,7 +295,10 @@ export default function QuickScreenSetup() {
       }
       await saveBox({ code: q.b, token, name: q.n ? `QS-${String(q.n).padStart(4, "0")}` : "QuickScreen", secret: q.k, ssid: q.s, pass: q.p, serial: q.n || undefined });
       haptic.success();
-      router.replace({ pathname: "/quickscreen/net", params: { code: q.b, first: "1" } });
+      // Box schon online (z. B. QR aus dem Studio)? → direkt zur Steuerung, sonst WLAN-Frage
+      const online = token ? await status({ code: q.b, token, name: "" }).then((r) => r.online).catch(() => false) : false;
+      if (online) router.replace({ pathname: "/quickscreen/[code]", params: { code: q.b } });
+      else router.replace({ pathname: "/quickscreen/net", params: { code: q.b, first: "1" } });
     },
     [phone, s],
   );
