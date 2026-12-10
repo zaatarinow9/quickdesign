@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import { tone as tones, useColors } from "@/lib/theme";
 import { Badge, Button, Card, Field, haptic, Icon, Item, List, Page, Section, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { claim, fromParams, newToken, parseQr, QsError, saveBox } from "@/lib/quickscreen";
+import { claim, claimSticker, fromParams, newToken, parseQr, QsError, saveBox, type QsQr } from "@/lib/quickscreen";
 import { qsWifi } from "../../../modules/qs-wifi";
 
 /** WLAN-Einrichtung über den Box-Hotspot: quickdesign24.de/qs#s=<ssid>&p=<pass>&t=<typ>&h=<ip:port> */
@@ -164,7 +164,7 @@ export default function QuickScreenSetup() {
   const { lang } = useT();
   const s = L[lang === "ar" ? "ar" : "de"];
   const c = useColors();
-  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string; c?: string; r?: string }>();
+  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string; c?: string; r?: string; b?: string; k?: string; n?: string }>();
   const { state: auth } = useAuth();
   const me = auth.status === "ready" ? auth.me : null;
   const phone = `${me?.name?.split(" ")[0] ?? "iPhone"} · QuickDesign`;
@@ -277,6 +277,30 @@ export default function QuickScreenSetup() {
     [phone, s],
   );
 
+  // Box-Sticker: koppeln (online) und Box-WLAN merken – danach geht alles auch ohne Internet
+  const sticker = useCallback(
+    async (q: Extract<QsQr, { kind: "sticker" }>) => {
+      setStep("claim");
+      setMsg("");
+      let token = "";
+      try {
+        token = (await claimSticker(q.b, q.k, phone)).token;
+      } catch (e) {
+        // kein Internet am Handy? → trotzdem weiter, die Box wird direkt über ihr WLAN gesteuert
+        if (e instanceof QsError && e.code !== "network") {
+          setMsg(s.expired);
+          setStep("error");
+          return;
+        }
+      }
+      await saveBox({ code: q.b, token, name: q.n ? `QS-${String(q.n).padStart(4, "0")}` : "QuickScreen", secret: q.k, ssid: q.s, pass: q.p, serial: q.n || undefined });
+      haptic.success();
+      router.replace({ pathname: "/quickscreen/net", params: { code: q.b, first: "1" } });
+    },
+    [phone, s],
+  );
+  const run = useCallback((q: QsQr) => (q.kind === "sticker" ? sticker(q) : q.kind === "pair" ? pair(q.c, q.r) : start(q)), [sticker, pair, start]);
+
   // Aufruf per Link (z. B. von quickdesign24.de/qs)
   const linked = useRef(false);
   useEffect(() => {
@@ -284,9 +308,9 @@ export default function QuickScreenSetup() {
     const q = fromParams(params);
     if (!q) return;
     linked.current = true;
-    const id = setTimeout(() => void (q.kind === "pair" ? pair(q.c, q.r) : start(q)), 0);
+    const id = setTimeout(() => void run(q), 0);
     return () => clearTimeout(id);
-  }, [params, pair, start]);
+  }, [params, run]);
 
   const onScan = ({ data }: { data: string }) => {
     if (busy.current || step !== "scan") return;
@@ -297,7 +321,7 @@ export default function QuickScreenSetup() {
     }
     busy.current = true;
     haptic.success();
-    void (q.kind === "pair" ? pair(q.c, q.r) : start(q)).finally(() => (busy.current = false));
+    void run(q).finally(() => (busy.current = false));
   };
 
   const pick = (n: Net | null) => {

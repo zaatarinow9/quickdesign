@@ -4,9 +4,18 @@ import { useEffect, useState } from "react";
 
 type Box = { s: string; p: string; t: string; h: string };
 type Pair = { c: string; r: string };
+/** Box-Sticker: fester Code + Box-WLAN */
+type Sticker = { b: string; k: string; s: string; p: string; n: string };
 
-function read(): Box | Pair | null {
+/** App im App Store (öffentlich, sobald freigegeben) */
+const STORE_URL = "https://apps.apple.com/app/id6838682079";
+
+function read(): Box | Pair | Sticker | null {
   const q = new URLSearchParams(window.location.hash.slice(1));
+  const b = q.get("b") ?? "";
+  const k = q.get("k") ?? "";
+  if (/^[A-Za-z0-9]{8,32}$/.test(b) && /^[a-f0-9]{16,64}$/i.test(k) && (q.get("s") ?? "").startsWith("DIRECT-"))
+    return { b, k, s: q.get("s") ?? "", p: q.get("p") ?? "", n: q.get("n") ?? "" };
   const c = q.get("c") ?? "";
   const r = q.get("r") ?? "";
   if (/^[A-Za-z0-9]{8,32}$/.test(c) && /^[a-f0-9]{16,96}$/.test(r)) return { c, r };
@@ -30,7 +39,7 @@ function Copy({ value }: { value: string }) {
 }
 
 export function Setup() {
-  const [box, setBox] = useState<Box | Pair | null | undefined>(undefined);
+  const [box, setBox] = useState<Box | Pair | Sticker | null | undefined>(undefined);
   useEffect(() => {
     const id = setTimeout(() => setBox(read()), 0);
     return () => clearTimeout(id);
@@ -38,6 +47,7 @@ export function Setup() {
 
   const app = box ? `quickdesign-team://quickscreen?${new URLSearchParams(box).toString()}` : "";
   const pairing = !!box && "c" in box;
+  const sticker = !!box && "b" in box;
 
   return (
     <main className="min-h-dvh bg-[#F4F4F6] px-5 py-10 text-neutral-900">
@@ -55,6 +65,20 @@ export function Setup() {
             <p className="font-semibold">Dieser Link ist unvollständig.</p>
             <p className="mt-1 text-neutral-600">Bitte den QR-Code auf dem Fernseher nochmal scannen.</p>
           </div>
+        ) : box && sticker ? (
+          <>
+            <a href={app} className="block rounded-3xl bg-gradient-to-r from-[#DF1986] to-[#2FA7DF] p-5 text-center text-lg font-semibold text-white shadow-sm active:opacity-80">
+              In der QuickDesign-App öffnen
+            </a>
+            <p className="text-center text-sm text-neutral-500">Die App verbindet sich mit dem Bildschirm{"n" in box && box.n ? ` (Box ${box.n.padStart(4, "0")})` : ""} – mit oder ohne Internet.</p>
+            <div className="rounded-3xl bg-white p-6 shadow-sm">
+              <p className="font-semibold">Noch keine App?</p>
+              <p className="mt-1 text-neutral-600">Einmal installieren, dann den Sticker nochmal scannen.</p>
+              <a href={STORE_URL} className="mt-4 block rounded-2xl bg-neutral-900 px-4 py-3 text-center font-semibold text-white">
+                App installieren
+              </a>
+            </div>
+          </>
         ) : box && pairing ? (
           <>
             <a href={app} className="block rounded-3xl bg-[#E0177F] p-5 text-center text-lg font-semibold text-white shadow-sm active:opacity-80">

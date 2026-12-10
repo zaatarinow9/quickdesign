@@ -47,14 +47,14 @@ export default function QuickScreenHome() {
   const { lang } = useT();
   const s = L[lang === "ar" ? "ar" : "de"];
   const c = useColors();
-  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string; c?: string; r?: string }>();
+  const params = useLocalSearchParams<{ s?: string; p?: string; t?: string; h?: string; c?: string; r?: string; b?: string; k?: string; n?: string }>();
   const [boxes, setBoxes] = useState<QsBox[] | null>(null);
   const [info, setInfo] = useState<Record<string, QsStatus | "error">>({});
   const [refreshing, setRefreshing] = useState(false);
 
   // Link aus dem QR-Code (Website) → direkt zum Scannen/Einrichten
   useEffect(() => {
-    if ((params.s && params.h) || (params.c && params.r)) router.replace({ pathname: "/quickscreen/scan", params });
+    if ((params.s && params.h) || (params.c && params.r) || (params.b && params.k)) router.replace({ pathname: "/quickscreen/scan", params });
   }, [params]);
 
   const load = useCallback(async () => {
