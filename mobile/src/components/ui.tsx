@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -577,23 +578,41 @@ export function pick<T extends string>(title: string, options: { value: T; label
 export function Field({ value, onChangeText, placeholder, multiline, secure, keyboard, autoFocus, style }: { value: string; onChangeText: (v: string) => void; placeholder?: string; multiline?: boolean; secure?: boolean; keyboard?: "email-address" | "number-pad" | "decimal-pad" | "default"; autoFocus?: boolean; style?: StyleProp<TextStyle> }) {
   const c = useColors();
   const { rtl } = useT();
-  return (
+  const [show, setShow] = useState(false);
+  const input = (
     <TextInput
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
       placeholderTextColor={c.text3}
       multiline={multiline}
-      secureTextEntry={secure}
+      secureTextEntry={secure && !show}
       keyboardType={keyboard}
       autoCapitalize={keyboard === "email-address" || secure ? "none" : "sentences"}
       autoCorrect={!(keyboard === "email-address" || secure)}
       autoFocus={autoFocus}
       style={[
         { minHeight: multiline ? 100 : 52, borderRadius: 16, backgroundColor: c.card, paddingHorizontal: 16, paddingVertical: multiline ? 14 : 0, fontFamily: font.regular, fontSize: 16, color: c.text, textAlign: rtl ? "right" : "left", textAlignVertical: multiline ? "top" : "center", ...shadow(c.dark) },
+        secure ? { paddingRight: rtl ? 16 : 52, paddingLeft: rtl ? 52 : 16 } : null,
         style,
       ]}
     />
+  );
+  if (!secure) return input;
+  // Passwort-Felder: Auge zum Anzeigen/Verbergen
+  return (
+    <View style={{ justifyContent: "center" }}>
+      {input}
+      <Pressable
+        onPress={() => setShow((v) => !v)}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={show ? "Passwort verbergen" : "Passwort anzeigen"}
+        style={{ position: "absolute", [rtl ? "left" : "right"]: 14, padding: 4 }}
+      >
+        <Ionicons name={show ? "eye-off-outline" : "eye-outline"} size={22} color={c.text3} />
+      </Pressable>
+    </View>
   );
 }
 
