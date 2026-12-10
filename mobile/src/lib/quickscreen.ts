@@ -131,6 +131,7 @@ export type QsLocalInfo = {
   ssid: string | null;
   power: boolean;
   schedule: QsSchedule | Record<string, never>;
+  wifi_try?: { ssid?: string; ok?: boolean | null; at?: number } | null;
 };
 
 export async function local<T>(b: QsBox, path: string, body?: Record<string, unknown>, timeout = 5000): Promise<T> {

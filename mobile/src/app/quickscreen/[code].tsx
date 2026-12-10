@@ -11,6 +11,10 @@ import { Badge, Button, Card, haptic, Icon, Info, Page, Section, shadow, Txt, ty
 const L = {
   de: {
     online: "Online",
+    wlan: "WLAN",
+    noWlan: "Kein WLAN verbunden",
+    wlanFail: "hat nicht geklappt – Passwort prüfen",
+    wlanTry: "verbindet mit",
     offline: "Offline",
     seen: "Zuletzt online",
     showing: "Zeigt",
@@ -67,6 +71,10 @@ const L = {
   },
   ar: {
     online: "متصل",
+    wlan: "الواي فاي",
+    noWlan: "مش متصل بأي واي فاي",
+    wlanFail: "ما زبط – تأكد من كلمة السر",
+    wlanTry: "عم يتصل بـ",
     offline: "غير متصل",
     seen: "آخر اتصال",
     showing: "يعرض",
@@ -338,6 +346,16 @@ export default function QuickScreenBox() {
                 {li && !st?.online ? s.direct : on ? s.online : `${s.offline}${seen ? ` · ${s.seen} ${seen}` : ""}`}
                 {standby ? ` · ${s.screenOff}` : ""}
               </Txt>
+              {(() => {
+                const ssid = (st?.status as { ssid?: string | null } | null)?.ssid ?? li?.ssid ?? null;
+                const t = li?.wifi_try ?? (st?.status as { wifi_try?: { ssid?: string; ok?: boolean | null } | null } | null)?.wifi_try ?? null;
+                return (
+                  <Txt v="meta" lines={2} color={ssid ? tones.green : c.text3}>
+                    {ssid ? `${s.wlan}: ${ssid}` : s.noWlan}
+                    {t?.ssid && t.ssid !== ssid ? (t.ok === false ? ` · „${t.ssid}“ ${s.wlanFail}` : ` · ${s.wlanTry} „${t.ssid}“ …`) : ""}
+                  </Txt>
+                );
+              })()}
             </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.fill, borderRadius: 14, padding: 12 }}>
