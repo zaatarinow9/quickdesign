@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useT } from "@/lib/i18n";
 import { tone as tones, useColors, type Tone } from "@/lib/theme";
 import { Badge, Button, Card, Field, haptic, Icon, Item, List, Page, Section, shadow, Txt, type IconName } from "@/components/ui";
-import { joinBox, loadBoxes, local, QsError, sleep, type QsBox, type QsLocalInfo } from "@/lib/quickscreen";
+import { joinBox, loadBoxes, local, QsError, sleep, status, type QsBox, type QsLocalInfo } from "@/lib/quickscreen";
 import { qsWifi } from "../../../modules/qs-wifi";
 
 /** Box-Sticker gescannt: Internet ja/nein → Handy verbindet sich mit dem Box-WLAN → WLAN des Ladens wählen */
@@ -41,7 +41,7 @@ const L = {
     passHint: "Groß- und Kleinschreibung beachten.",
     connect: "Verbinden",
     send: "Die Box verbindet sich …",
-    sendHint: "Das dauert bis zu einer Minute.",
+    sendHint: "Das dauert bis zu zwei Minuten. Das Box-WLAN ist währenddessen kurz weg – das ist normal.",
     done: "Fertig – die Box ist online",
     doneHint: "Neue Inhalte kommen ab jetzt automatisch. Du kannst die Box von überall steuern.",
     offline: "Fertig",
@@ -81,7 +81,7 @@ const L = {
     passHint: "انتبه للأحرف الكبيرة والصغيرة.",
     connect: "اتصال",
     send: "الجهاز عم يتصل …",
-    sendHint: "ممكن ياخد لحد دقيقة.",
+    sendHint: "ممكن ياخد لحد دقيقتين. شبكة البوكس بتختفي شوي خلالها، وهاد طبيعي.",
     done: "تمام – الجهاز متصل بالإنترنت",
     doneHint: "المحتوى الجديد بيوصل تلقائياً. فيك تتحكم بالجهاز من أي مكان.",
     offline: "تمام",
@@ -222,9 +222,20 @@ export default function QuickScreenNet() {
     setStep("send");
     setMsg("");
     try {
-      await local(box, "/api/connect", { ssid: n.ssid, pass: p });
-      for (let i = 0; i < 30; i++) {
-        await sleep(2000);
+      await local(box, "/api/connect", { ssid: n.ssid, pass: p }, 12000);
+      // Box pausiert jetzt kurz ihr eigenes WLAN (bis ~1 Min.) – Erfolg über die Cloud oder danach lokal prüfen
+      const t0 = Date.now();
+      for (let i = 0; i < 40; i++) {
+        await sleep(3000);
+        if (box.token) {
+          const st = await status(box).catch(() => null);
+          const seen = st?.last_seen ? Date.parse(st.last_seen) : 0;
+          if (st?.online && seen > t0 - 5000) {
+            haptic.success();
+            setStep("done");
+            return;
+          }
+        }
         const info = await local<QsLocalInfo>(box, "/api/info", undefined, 2500).catch(() => null);
         if (info?.online) {
           haptic.success();

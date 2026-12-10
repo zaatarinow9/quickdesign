@@ -343,7 +343,12 @@ export default function QuickScreenSetup() {
     try {
       // eigener Kopplungs-Schlüssel geht über den Box-Hotspot direkt an die Box – danach kann das Handy die Box steuern
       const token = newToken();
-      const res = await call<{ ok?: boolean; code?: string }>(box, "/api/connect", { ssid: n.ssid, pass: pw, pair: token, name: phone }, 8000);
+      const body = { ssid: n.ssid, pass: pw, pair: token, name: phone };
+      // einmal wiederholen – iOS braucht nach dem Tippen manchmal einen Moment, bis das Box-WLAN wieder benutzt wird
+      const res = await call<{ ok?: boolean; code?: string }>(box, "/api/connect", body, 12000).catch(async () => {
+        await sleep(1500);
+        return call<{ ok?: boolean; code?: string }>(box, "/api/connect", body, 12000);
+      });
       if (res.code) {
         await saveBox({ code: res.code, token, name: "QuickScreen" });
         setBoxCode(res.code);
