@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { movePrintMaterial, removePrintMaterial, savePrintMaterial } from "@/app/admin/file-actions";
 import { useFeedback } from "@/components/admin/feedback";
-import type { PrintMaterial } from "@/lib/files/shared";
+import type { PrintKind, PrintMaterial } from "@/lib/files/shared";
 
 /** Materialliste für „Heute drucken“ pflegen: hinzufügen, umbenennen, sortieren, entfernen */
-export function MaterialManager({ materials }: { materials: PrintMaterial[] }) {
+export function MaterialManager({ materials, kind = "druck" }: { materials: PrintMaterial[]; kind?: PrintKind }) {
   const router = useRouter();
   const { toast, confirm } = useFeedback();
   const [edit, setEdit] = useState<{ id?: string; name: string; description: string } | null>(null);
@@ -17,7 +17,7 @@ export function MaterialManager({ materials }: { materials: PrintMaterial[] }) {
   const save = () => {
     if (!edit) return;
     start(async () => {
-      const r = await savePrintMaterial(edit);
+      const r = await savePrintMaterial({ ...edit, kind });
       if (r.error) return toast(r.error, { tone: "error" });
       toast(r.ok ?? "Gespeichert.");
       setEdit(null);
@@ -33,7 +33,7 @@ export function MaterialManager({ materials }: { materials: PrintMaterial[] }) {
       }}
       className="grid gap-2 rounded-2xl bg-ink/[0.03] p-3 sm:grid-cols-[1fr_1.4fr_auto]"
     >
-      <input autoFocus required maxLength={80} className="adm-input" placeholder="Name, z. B. Lochfolie (One Way Vision)" value={edit?.name ?? ""} onChange={(e) => setEdit((x) => x && { ...x, name: e.target.value })} />
+      <input autoFocus required maxLength={80} className="adm-input" placeholder={kind === "3d" ? "Name, z. B. PLA Silk Gold" : "Name, z. B. Lochfolie (One Way Vision)"} value={edit?.name ?? ""} onChange={(e) => setEdit((x) => x && { ...x, name: e.target.value })} />
       <input maxLength={200} className="adm-input" placeholder="Kurzbeschreibung (optional)" value={edit?.description ?? ""} onChange={(e) => setEdit((x) => x && { ...x, description: e.target.value })} />
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50">
@@ -60,10 +60,10 @@ export function MaterialManager({ materials }: { materials: PrintMaterial[] }) {
                 <span className="block font-medium">{m.name}</span>
                 {m.description ? <span className="block truncate text-xs text-stone-dark">{m.description}</span> : null}
               </span>
-              <button type="button" disabled={!i || pending} onClick={() => start(async () => { await movePrintMaterial({ id: m.id, dir: -1 }); router.refresh(); })} className="grid size-8 place-items-center rounded-lg text-stone-dark hover:bg-ink/[0.05] disabled:opacity-25" aria-label="Nach oben">
+              <button type="button" disabled={!i || pending} onClick={() => start(async () => { await movePrintMaterial({ id: m.id, dir: -1, kind }); router.refresh(); })} className="grid size-8 place-items-center rounded-lg text-stone-dark hover:bg-ink/[0.05] disabled:opacity-25" aria-label="Nach oben">
                 <ArrowUp className="size-4" />
               </button>
-              <button type="button" disabled={i === materials.length - 1 || pending} onClick={() => start(async () => { await movePrintMaterial({ id: m.id, dir: 1 }); router.refresh(); })} className="grid size-8 place-items-center rounded-lg text-stone-dark hover:bg-ink/[0.05] disabled:opacity-25" aria-label="Nach unten">
+              <button type="button" disabled={i === materials.length - 1 || pending} onClick={() => start(async () => { await movePrintMaterial({ id: m.id, dir: 1, kind }); router.refresh(); })} className="grid size-8 place-items-center rounded-lg text-stone-dark hover:bg-ink/[0.05] disabled:opacity-25" aria-label="Nach unten">
                 <ArrowDown className="size-4" />
               </button>
               <button type="button" onClick={() => setEdit({ id: m.id, name: m.name, description: m.description ?? "" })} className="grid size-8 place-items-center rounded-lg text-stone-dark hover:bg-ink/[0.05]" aria-label="Bearbeiten">

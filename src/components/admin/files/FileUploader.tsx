@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, CloudUpload, FolderUp, Loader2, SlidersHorizontal, X } from "lucide-react";
 import { abortUpload, completeUploadBatch, finishUpload, setPrintMaterial, startUpload } from "@/app/admin/file-actions";
-import { datePrefix, PRINT_QUEUE, fileCategories, formatBytes, MAX_FILE_SIZE, MAX_FILES_PER_UPLOAD, type PrintMaterial, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { datePrefix, PRINT_KINDS, printQueueKind, fileCategories, formatBytes, MAX_FILE_SIZE, MAX_FILES_PER_UPLOAD, type PrintMaterial, UPLOAD_CHUNK } from "@/lib/files/shared";
 import { MaterialPicker } from "./MaterialPicker";
 import { previewsFromFile } from "@/lib/files/preview-client";
 import { savePreviews } from "@/lib/files/preview-upload";
@@ -75,6 +75,7 @@ export function FileUploader({
   allFolders,
   defaultTarget = "hier",
   materials,
+  materials3d,
 }: {
   projects: { id: string; label: string }[];
   team: { email: string; name: string }[];
@@ -86,22 +87,26 @@ export function FileUploader({
   /** Ordnerliste für „Anderer Ordner“ – ohne Liste wird keine Zielauswahl angezeigt */
   allFolders?: string[];
   /** Vorauswahl des Ziels */
-  defaultTarget?: "hier" | "druck";
+  defaultTarget?: "hier" | "druck" | "3d";
   /** Druck-Materialien: nach dem Hochladen in „Heute drucken“ wird das Material abgefragt */
   materials?: PrintMaterial[];
+  /** 3D-Materialien (PLA, PETG …): nach dem Hochladen in „3D – heute drucken“ abgefragt */
+  materials3d?: PrintMaterial[];
 }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const dirInput = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-  const [dest, setDest] = useState<{ mode: "hier" | "druck" | "andere"; path: string }>({ mode: defaultTarget, path: folder });
-  const targetFolder = dest.mode === "druck" ? PRINT_QUEUE : dest.mode === "andere" ? dest.path : folder;
+  const [dest, setDest] = useState<{ mode: "hier" | "druck" | "3d" | "andere"; path: string }>({ mode: defaultTarget, path: folder });
+  const targetFolder = dest.mode === "druck" || dest.mode === "3d" ? PRINT_KINDS[dest.mode].queue : dest.mode === "andere" ? dest.path : folder;
   const [opts, setOpts] = useState({ projectId: defaultProjectId ?? "", message: "", assignedTo: "", notify: true, category: "", withDate: false });
   // Anzeige-Kopie des Upload-Zustands (die Arbeitsdaten liegen in Refs)
   const [view, setView] = useState<{ items: Item[]; running: boolean }>({ items: [], running: false });
   const [result, setResult] = useState<{ ok?: string; error?: string }>({});
   const [askMaterial, setAskMaterial] = useState<string[] | null>(null);
+  const [askKind, setAskKind] = useState<"druck" | "3d">(printQueueKind(folder) ?? "druck");
+  const askList = askKind === "3d" ? materials3d : materials;
 
   const items = useRef<Item[]>([]);
   const running = useRef(false);
@@ -164,7 +169,7 @@ export function FileUploader({
           files: chunk.map((i) => ({ name: i.file.name, size: i.file.size, type: i.file.type || "application/octet-stream", dir: i.dir })),
           folder: targetRef.current,
           // Druckdaten automatisch als solche kennzeichnen
-          category: o.category || (destModeRef.current === "druck" ? "Druckdaten" : null),
+          category: o.category || (() => { const k = printQueueKind(targetRef.current); return k ? PRINT_KINDS[k].category : null; })(),
           projectId: o.projectId || null,
           message: o.message.trim() || null,
           assignedTo: o.assignedTo || null,
@@ -216,7 +221,11 @@ export function FileUploader({
         const done = await completeUploadBatch({ ids, notify: false });
         setResult(done.error ? { error: done.error } : { ok: done.ok });
         router.refresh();
-        if (!done.error && targetRef.current === PRINT_QUEUE && materials?.length) setAskMaterial((a) => [...(a ?? []), ...ids]);
+        const qk = printQueueKind(targetRef.current);
+        if (!done.error && qk && (qk === "3d" ? materials3d : materials)?.length) {
+          setAskKind(qk);
+          setAskMaterial((a) => [...(a ?? []), ...ids]);
+        }
       }
     } finally {
       running.current = false;
@@ -346,6 +355,7 @@ export function FileUploader({
             [
               ["hier", `📁 ${folderLabel(folder)}`],
               ["druck", "🖨 Heute drucken"],
+              ["3d", "🧊 3D-Druck"],
             ] as const
           ).map(([mode, label]) => (
             <button
@@ -558,9 +568,9 @@ export function FileUploader({
 
       {result.ok ? <Notice tone="success">{result.ok}</Notice> : null}
       {result.error ? <Notice tone="error">{result.error}</Notice> : null}
-      {askMaterial && materials?.length ? (
+      {askMaterial && askList?.length ? (
         <MaterialPicker
-          materials={materials}
+          materials={askList}
           count={askMaterial.length}
           onClose={() => setAskMaterial(null)}
           onPick={async (m) => {

@@ -41,7 +41,7 @@ import {
   fileStatusInfo,
   fileStatuses,
   isPrintDayFolder,
-  PRINT_QUEUE,
+  printQueueKind,
   printDayLabel,
   folderColors,
   formatBytes,
@@ -354,7 +354,7 @@ export function FileBrowser({ files, folders, thumbs, folder, flat, initialView,
       {selected.size ? (
         <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-accent/20 bg-accent/[0.06] px-4 py-2.5 text-sm backdrop-blur sm:px-5">
           <span className="font-semibold">{selected.size} ausgewählt</span>
-          {folder === PRINT_QUEUE ? (
+          {printQueueKind(folder) ? (
             <button
               type="button"
               className="adm-btn adm-btn-sm bg-emerald-600 text-white hover:bg-emerald-500"
@@ -363,7 +363,7 @@ export function FileBrowser({ files, folders, thumbs, folder, flat, initialView,
                 const undo = hide(ids);
                 setSelected(new Set());
                 start(async () => {
-                  const r = await markPrinted(ids);
+                  const r = await markPrinted(ids, printQueueKind(folder) ?? "druck");
                   if (r.error) {
                     undo();
                     toast(r.error, { tone: "error" });

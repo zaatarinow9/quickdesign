@@ -103,6 +103,7 @@ export const fileTypeGroups: Record<string, { label: string; ext: string[] }> = 
   office: { label: "Office", ext: ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "txt"] },
   video: { label: "Video", ext: ["mp4", "mov", "m4v", "avi", "webm"] },
   archiv: { label: "Archiv", ext: ["zip", "rar", "7z"] },
+  modell3d: { label: "3D-Modelle", ext: ["stl", "3mf", "obj", "step", "stp", "gcode", "bgcode", "amf", "ply", "f3d", "blend"] },
 };
 
 /* ------------------------------ Vorschau ------------------------------ */
@@ -139,7 +140,7 @@ export const thumbnailable = (name: string) => ["jpg", "jpeg", "png", "gif", "we
 
 /* ------------------------------ Organisation ------------------------------ */
 
-export const fileCategories = ["Druckdaten", "Entwurf", "Korrektur", "Logo", "Vektor", "Foto", "Schrift", "Dokument", "Sonstiges"] as const;
+export const fileCategories = ["Druckdaten", "3D-Modell", "Entwurf", "Korrektur", "Logo", "Vektor", "Foto", "Schrift", "Dokument", "Sonstiges"] as const;
 
 export const folderColors = ["#df1986", "#2fa7df", "#f2b705", "#16a34a", "#7c3aed", "#ea580c", "#64748b"] as const;
 
@@ -163,11 +164,31 @@ export const PRINTED_ROOT = "Druck/Gedruckt";
 export const printedFolderFor = (date: string) => `${PRINTED_ROOT}/${date}`;
 /** alte Tagesordner (vor der Warteschlange): "Druck/2026-11-19" */
 export const printFolderFor = (date: string) => `${PRINT_ROOT}/${date}`;
-export const isPrintDayFolder = (path: string) => /^Druck\/(Gedruckt\/)?\d{4}-\d{2}-\d{2}$/.test(path);
+export const isPrintDayFolder = (path: string) => /^(3D-)?Druck\/(Gedruckt\/)?\d{4}-\d{2}-\d{2}$/.test(path);
 export function printDayLabel(date: string) {
   const d = new Date(`${date}T12:00:00Z`);
   return new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(d);
 }
+
+/* ------------------------------ 3D-Druck ------------------------------ */
+
+export const PRINT3D_ROOT = "3D-Druck";
+/** Warteschlange für den 3D-Drucker */
+export const PRINT3D_QUEUE = "3D-Druck/Heute drucken";
+export const PRINTED3D_ROOT = "3D-Druck/Gedruckt";
+
+/** Art des Drucks: Papier/Folie („druck“) oder 3D-Drucker („3d“) */
+export type PrintKind = "druck" | "3d";
+export const PRINT_KINDS: Record<PrintKind, { root: string; queue: string; printed: string; page: string; label: string; queueLabel: string; category: string }> = {
+  druck: { root: PRINT_ROOT, queue: PRINT_QUEUE, printed: PRINTED_ROOT, page: "/admin/dateien/druck", label: "Druck", queueLabel: "Heute drucken", category: "Druckdaten" },
+  "3d": { root: PRINT3D_ROOT, queue: PRINT3D_QUEUE, printed: PRINTED3D_ROOT, page: "/admin/dateien/3d-druck", label: "3D-Druck", queueLabel: "3D – heute drucken", category: "3D-Modell" },
+};
+export const isPrintKind = (v: unknown): v is PrintKind => v === "druck" || v === "3d";
+export const printQueueKind = (folder: string): PrintKind | null => (folder === PRINT_QUEUE ? "druck" : folder === PRINT3D_QUEUE ? "3d" : null);
+export const printedFolderOf = (kind: PrintKind, date: string) => `${PRINT_KINDS[kind].printed}/${date}`;
+/** Typische 3D-Dateien (für Hinweise und Symbole) */
+export const MODEL_EXT = ["stl", "3mf", "obj", "step", "stp", "gcode", "bgcode", "amf", "ply", "f3d", "blend"];
+export const isModelFile = (name: string) => MODEL_EXT.includes((name.split(".").pop() ?? "").toLowerCase());
 
 /** Druck-Material (frei erweiterbare Liste in der Verwaltung) */
 export type PrintMaterial = { id: string; name: string; description: string | null };

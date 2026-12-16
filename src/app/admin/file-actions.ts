@@ -12,7 +12,7 @@ import { logActivity } from "@/lib/admin/log";
 import { sendMail } from "@/lib/email/send";
 import { fileNotifyEmail } from "@/lib/email/project-templates";
 import { deleteObject, headObject, isR2Configured, presignUpload } from "@/lib/files/r2";
-import { PRINT_QUEUE, printedFolderFor, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { PRINT_KINDS, isPrintKind, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
 import { logProjectEvent } from "@/lib/projects/server";
 import { trashFiles, trashFolder } from "@/lib/admin/delete";
 import type { ActionState } from "./document-actions";
@@ -435,12 +435,18 @@ export async function downloadList(input: { folder?: string; ids?: string[] }): 
 
 /* ------------------------------ Druck ------------------------------ */
 
-/** Als gedruckt markieren: Datei wandert in „Druck/Gedruckt/<heute>“ und ist fertig */
-export async function markPrinted(ids: string[]): Promise<{ ok?: string; error?: string; folder?: string }> {
+const revalidatePrint = () => {
+  revalidatePath(PRINT_KINDS.druck.page);
+  revalidatePath(PRINT_KINDS["3d"].page);
+};
+
+/** Als gedruckt markieren: Datei wandert in „<Druck|3D-Druck>/Gedruckt/<heute>“ und ist fertig */
+export async function markPrinted(ids: string[], kind: PrintKind = "druck"): Promise<{ ok?: string; error?: string; folder?: string }> {
   const admin = await assertAdmin();
   const parsed = idsSchema.safeParse(ids);
   if (!parsed.success) return { error: "Keine Dateien gewählt." };
-  const folder = printedFolderFor(datePrefix());
+  if (!isPrintKind(kind)) return { error: "Ungültig." };
+  const folder = printedFolderOf(kind, datePrefix());
   await ensureFolders([folder], admin.email);
   const actor = admin.name || admin.email;
   const { data } = await db()
@@ -451,26 +457,37 @@ export async function markPrinted(ids: string[]): Promise<{ ok?: string; error?:
   const n = data?.length ?? 0;
   after(() => logFileEvents(parsed.data, "gedruckt", folder, actor));
   paths();
-  revalidatePath("/admin/dateien/druck");
+  revalidatePrint();
   return { ok: `${n} Datei${n === 1 ? "" : "en"} als gedruckt abgelegt.`, folder };
 }
 
-/** Zurück in die Warteschlange „Heute drucken“ */
-export async function requeuePrint(ids: string[]): Promise<{ ok?: string; error?: string }> {
+/** Zurück in die Warteschlange „Heute drucken“ (Papier oder 3D) */
+export async function requeuePrint(ids: string[], kind: PrintKind = "druck"): Promise<{ ok?: string; error?: string }> {
   const admin = await assertAdmin();
   const parsed = idsSchema.safeParse(ids);
   if (!parsed.success) return { error: "Keine Dateien gewählt." };
-  await ensureFolders([PRINT_QUEUE], admin.email);
-  await db().from("files").update({ folder: PRINT_QUEUE, status: "bearbeitung", status_changed_at: new Date().toISOString() }).in("id", parsed.data);
-  after(() => logFileEvents(parsed.data, "verschoben", PRINT_QUEUE, admin.name || admin.email));
+  if (!isPrintKind(kind)) return { error: "Ungültig." };
+  const queue = PRINT_KINDS[kind].queue;
+  await ensureFolders([queue], admin.email);
+  await db().from("files").update({ folder: queue, status: "bearbeitung", status_changed_at: new Date().toISOString() }).in("id", parsed.data);
+  after(() => logFileEvents(parsed.data, "verschoben", queue, admin.name || admin.email));
   paths();
-  revalidatePath("/admin/dateien/druck");
-  return { ok: "Zurück in „Heute drucken“." };
+  revalidatePrint();
+  return { ok: `Zurück in „${PRINT_KINDS[kind].queueLabel}“.` };
 }
 
 /* ------------------------------ Druck-Material ------------------------------ */
 
 const materialName = z.string().trim().min(1).max(80);
+
+/** Materialien einer Druckart (id + Reihenfolge) – ohne Spalte „kind“ gelten alle als Papier-Druck */
+async function printMaterialRows(kind: PrintKind) {
+  const r = await db().from("print_materials").select("id, sort").eq("active", true).eq("kind", kind).order("sort");
+  if (!r.error) return r.data ?? [];
+  if (kind === "3d") return [];
+  const { data } = await db().from("print_materials").select("id, sort").eq("active", true).order("sort");
+  return data ?? [];
+}
 
 /** Material für Druckdateien festlegen (null = ohne Angabe) */
 export async function setPrintMaterial(input: { ids: string[]; material: string | null }): Promise<{ ok?: string; error?: string }> {
@@ -483,22 +500,22 @@ export async function setPrintMaterial(input: { ids: string[]; material: string 
   await db().from("files").update({ print_material: value }).in("id", ids.data);
   await logFileEvents(ids.data, "material", value ?? "keine Angabe", admin.name || admin.email);
   paths();
-  revalidatePath("/admin/dateien/druck");
+  revalidatePrint();
   return { ok: value ? `Material: ${value}` : "Ohne Material gespeichert." };
 }
 
 /** Material anlegen oder ändern */
-export async function savePrintMaterial(input: { id?: string; name: string; description?: string | null }): Promise<{ ok?: string; error?: string }> {
+export async function savePrintMaterial(input: { id?: string; name: string; description?: string | null; kind?: PrintKind }): Promise<{ ok?: string; error?: string }> {
   await assertAdmin();
   const name = materialName.safeParse(input.name);
   if (!name.success) return { error: "Bitte einen Namen eingeben (max. 80 Zeichen)." };
   const description = String(input.description ?? "").trim().slice(0, 200) || null;
   const q = input.id
     ? db().from("print_materials").update({ name: name.data, description }).eq("id", input.id)
-    : db().from("print_materials").insert({ name: name.data, description });
+    : db().from("print_materials").insert(input.kind === "3d" ? { name: name.data, description, kind: "3d" } : { name: name.data, description });
   const { error } = await q;
   if (error) return { error: "Speichern fehlgeschlagen." };
-  revalidatePath("/admin/dateien/druck");
+  revalidatePrint();
   return { ok: input.id ? "Material geändert." : "Material hinzugefügt." };
 }
 
@@ -507,15 +524,14 @@ export async function removePrintMaterial(id: string): Promise<{ ok?: string; er
   await assertAdmin();
   if (!z.string().uuid().safeParse(id).success) return { error: "Ungültig." };
   await db().from("print_materials").update({ active: false }).eq("id", id);
-  revalidatePath("/admin/dateien/druck");
+  revalidatePrint();
   return { ok: "Material entfernt." };
 }
 
 /** Reihenfolge der Materialien */
-export async function movePrintMaterial(input: { id: string; dir: -1 | 1 }): Promise<{ error?: string }> {
+export async function movePrintMaterial(input: { id: string; dir: -1 | 1; kind?: PrintKind }): Promise<{ error?: string }> {
   await assertAdmin();
-  const { data } = await db().from("print_materials").select("id, sort").eq("active", true).order("sort");
-  const list = data ?? [];
+  const list = await printMaterialRows(input.kind ?? "druck");
   const i = list.findIndex((r) => r.id === input.id);
   const j = i + input.dir;
   if (i < 0 || j < 0 || j >= list.length) return {};
@@ -523,6 +539,6 @@ export async function movePrintMaterial(input: { id: string; dir: -1 | 1 }): Pro
     db().from("print_materials").update({ sort: list[j].sort }).eq("id", list[i].id),
     db().from("print_materials").update({ sort: list[i].sort }).eq("id", list[j].id),
   ]);
-  revalidatePath("/admin/dateien/druck");
+  revalidatePrint();
   return {};
 }

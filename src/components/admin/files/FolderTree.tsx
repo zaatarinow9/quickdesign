@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, ClipboardList, Folder, FolderOpen, HardDrive, Printer, Trash2, UserRound, Users } from "lucide-react";
+import { ChevronRight, ClipboardList, Cuboid, Folder, FolderOpen, HardDrive, Printer, Trash2, UserRound, Users } from "lucide-react";
 import { NavLink } from "@/components/admin/NavLink";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ function build(list: { path: string; color: string | null; customer: boolean }[]
 }
 
 /** Ordnerbaum links: Schnellzugriff, Kunden (Jahr → Monat → Kunde), weitere Ordner */
-export function FolderTree({ folders, customerRoot, thisMonth, counts }: { folders: { path: string; color: string | null; customer: boolean }[]; customerRoot: string; thisMonth: string; counts: { mine: number; active: number; print?: number } }) {
+export function FolderTree({ folders, customerRoot, thisMonth, counts }: { folders: { path: string; color: string | null; customer: boolean }[]; customerRoot: string; thisMonth: string; counts: { mine: number; active: number; print?: number; print3d?: number } }) {
   const pathname = usePathname();
   const sp = useSearchParams();
   const current = pathname === "/admin/dateien" ? (sp.get("ordner") ?? "") : null;
@@ -53,6 +53,7 @@ export function FolderTree({ folders, customerRoot, thisMonth, counts }: { folde
     { label: "Kunden – dieser Monat", href: href(thisMonth), icon: Users, active: current === thisMonth },
     { label: "Für mich", href: "/admin/dateien?fuer=mich", icon: UserRound, active: sp.get("fuer") === "mich", count: counts.mine },
     { label: "Heute drucken", href: "/admin/dateien/druck", icon: Printer, active: pathname === "/admin/dateien/druck", count: counts.print },
+    { label: "3D-Druck", href: "/admin/dateien/3d-druck", icon: Cuboid, active: pathname === "/admin/dateien/3d-druck", count: counts.print3d },
     { label: "Ablauf (Tafel)", href: "/admin/dateien/ablauf", icon: ClipboardList, active: pathname === "/admin/dateien/ablauf", count: counts.active },
     { label: "Papierkorb", href: "/admin/dateien/papierkorb", icon: Trash2, active: pathname === "/admin/dateien/papierkorb" },
   ];

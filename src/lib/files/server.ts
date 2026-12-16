@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { fileTypeGroups, isFileStatus, type FileStatus, type FolderEntry, type PrintMaterial, type StoredFile } from "./shared";
+import { fileTypeGroups, isFileStatus, PRINT_KINDS, type FileStatus, type FolderEntry, type PrintKind, type PrintMaterial, type StoredFile } from "./shared";
 
 const COLS = "id, name, size, content_type, folder, category, status_changed_at, print_material, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
 
@@ -175,17 +175,19 @@ export async function fileEvents(id: string) {
 
 export type PrintDay = { date: string; path: string; total: number; size: number; byStatus: Partial<Record<FileStatus, number>>; last: string | null };
 
-/** Druck-Tagesordner (Druck/JJJJ-MM-TT) mit Anzahl je Status – neueste zuerst */
-export async function printDays(limit = 120): Promise<PrintDay[]> {
+/** Druck-Tagesordner (Druck/JJJJ-MM-TT bzw. 3D-Druck/…) mit Anzahl je Status – neueste zuerst */
+export async function printDays(limit = 120, kind: PrintKind = "druck"): Promise<PrintDay[]> {
+  const root = PRINT_KINDS[kind].root;
   const [{ data: files }, { data: metas }] = await Promise.all([
-    db().from("files").select("folder, status, size, created_at").eq("complete", true).like("folder", "Druck/%").limit(20000),
-    db().from("file_folders").select("path").like("path", "Druck/%"),
+    db().from("files").select("folder, status, size, created_at").eq("complete", true).like("folder", `${root}/%`).limit(20000),
+    db().from("file_folders").select("path").like("path", `${root}/%`),
   ]);
   const map = new Map<string, PrintDay>();
   const day = (path: string) => {
-    const m = /^Druck\/(Gedruckt\/)?(\d{4}-\d{2}-\d{2})(?:\/|$)/.exec(path);
+    if (!path.startsWith(`${root}/`)) return null;
+    const m = /^(Gedruckt\/)?(\d{4}-\d{2}-\d{2})(?:\/|$)/.exec(path.slice(root.length + 1));
     if (!m) return null;
-    const p = `Druck/${m[1] ?? ""}${m[2]}`;
+    const p = `${root}/${m[1] ?? ""}${m[2]}`;
     const d = map.get(p) ?? { date: m[2], path: p, total: 0, size: 0, byStatus: {}, last: null };
     map.set(p, d);
     return d;
@@ -229,7 +231,11 @@ export async function folderIndex(): Promise<{ path: string; color: string | nul
 }
 
 /** Aktive Druck-Materialien in fester Reihenfolge */
-export async function printMaterials(): Promise<PrintMaterial[]> {
+export async function printMaterials(kind: PrintKind = "druck"): Promise<PrintMaterial[]> {
+  const r = await db().from("print_materials").select("id, name, description").eq("active", true).eq("kind", kind).order("sort");
+  if (!r.error) return (r.data ?? []) as PrintMaterial[];
+  // ohne Spalte „kind“ (Migration noch nicht da): alle Materialien gehören zum Papier-Druck
+  if (kind === "3d") return [];
   const { data } = await db().from("print_materials").select("id, name, description").eq("active", true).order("sort");
   return (data ?? []) as PrintMaterial[];
 }

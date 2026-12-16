@@ -44,7 +44,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
   const flat = searching || mine;
   const configured = isR2Configured();
 
-  const [files, projects, team, folders, allFolders, customers, meta, settings, materials] = await Promise.all([
+  const [files, projects, team, folders, allFolders, customers, meta, settings, materials, materials3d] = await Promise.all([
     flat ? listFiles({ status, q, type, since, under: inside ? folder : undefined, assignedTo: mine ? admin.email.toLowerCase() : undefined }) : listFiles({ folder }),
     projectOptions(),
     teamMembers(),
@@ -54,6 +54,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
     flat ? Promise.resolve(null) : folderMeta(folder),
     getSettings(),
     printMaterials(),
+    printMaterials("3d"),
   ]);
   const thumbs = await thumbnailUrls(files);
   const crumbs = folder ? folder.split("/").map((name, i, arr) => ({ name, path: arr.slice(0, i + 1).join("/") })) : [];
@@ -101,7 +102,7 @@ export default async function FilesPage({ searchParams }: { searchParams: Promis
         ) : null}
       </div>
 
-      {!searching ? <FileUploader projects={projects} team={team} configured={configured} folder={flat ? "" : folder} allFolders={allFolders} compact materials={materials} /> : null}
+      {!searching ? <FileUploader projects={projects} team={team} configured={configured} folder={flat ? "" : folder} allFolders={allFolders} compact materials={materials} materials3d={materials3d} /> : null}
 
       <Card padded={false}>
         <FileBrowser

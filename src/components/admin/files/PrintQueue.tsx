@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, CheckCheck, Download, Layers, Loader2, Printer, Trash2 } from "lucide-react";
 import { deleteFiles, markPrinted, setPrintMaterial } from "@/app/admin/file-actions";
 import { useFeedback } from "@/components/admin/feedback";
-import { formatBytes, type PrintMaterial, type StoredFile } from "@/lib/files/shared";
+import { formatBytes, PRINT_KINDS, type PrintKind, type PrintMaterial, type StoredFile } from "@/lib/files/shared";
 import { MaterialPicker } from "./MaterialPicker";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
@@ -14,7 +14,7 @@ import { FileIcon } from "./FileIcon";
 const time = (iso: string) => new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }).format(new Date(iso));
 
 /** Warteschlange „Heute drucken“: drucken, abhaken – die Datei wandert automatisch ins Archiv des Tages */
-export function PrintQueue({ files, thumbs, materials = [] }: { files: StoredFile[]; thumbs: Record<string, string>; materials?: PrintMaterial[] }) {
+export function PrintQueue({ files, thumbs, materials = [], kind = "druck" }: { files: StoredFile[]; thumbs: Record<string, string>; materials?: PrintMaterial[]; kind?: PrintKind }) {
   const { toast, confirm } = useFeedback();
   const router = useRouter();
   const [picking, setPicking] = useState<{ ids: string[]; current: string | null } | null>(null);
@@ -30,7 +30,7 @@ export function PrintQueue({ files, thumbs, materials = [] }: { files: StoredFil
     setGone((g) => new Set([...g, ...ids]));
     setSelected(new Set());
     start(async () => {
-      const r = await markPrinted(ids);
+      const r = await markPrinted(ids, kind);
       setBusy(null);
       if (r.error) {
         setGone((g) => new Set([...g].filter((x) => !ids.includes(x))));
@@ -43,7 +43,7 @@ export function PrintQueue({ files, thumbs, materials = [] }: { files: StoredFil
     const one = ids.length === 1 ? list.find((f) => f.id === ids[0]) : null;
     const r0 = await confirm({
       title: one ? `„${one.name}“ löschen?` : `${ids.length} Dateien löschen?`,
-      text: "Die Datei verschwindet aus „Heute drucken“.",
+      text: `Die Datei verschwindet aus „${PRINT_KINDS[kind].queueLabel}“.`,
       danger: true,
     });
     if (!r0.ok) return;
