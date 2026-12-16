@@ -3,7 +3,7 @@ import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { fileTypeGroups, isFileStatus, PRINT_KINDS, type FileStatus, type FolderEntry, type PrintKind, type PrintMaterial, type StoredFile } from "./shared";
 
-const COLS = "id, name, size, content_type, folder, category, status_changed_at, print_material, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
+const COLS = "id, name, size, content_type, folder, category, status_changed_at, print_material, print_qty, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
 
 function normalize(row: Record<string, unknown>): StoredFile {
   const project = Array.isArray(row.project) ? row.project[0] : row.project;
@@ -232,8 +232,12 @@ export async function folderIndex(): Promise<{ path: string; color: string | nul
 
 /** Aktive Druck-Materialien in fester Reihenfolge */
 export async function printMaterials(kind: PrintKind = "druck"): Promise<PrintMaterial[]> {
-  const r = await db().from("print_materials").select("id, name, description").eq("active", true).eq("kind", kind).order("sort");
+  const r = await db().from("print_materials").select("id, name, description, colors").eq("active", true).eq("kind", kind).order("sort");
   if (!r.error) return (r.data ?? []) as PrintMaterial[];
+  {
+    const r2 = await db().from("print_materials").select("id, name, description").eq("active", true).eq("kind", kind).order("sort");
+    if (!r2.error) return (r2.data ?? []) as PrintMaterial[];
+  }
   // ohne Spalte „kind“ (Migration noch nicht da): alle Materialien gehören zum Papier-Druck
   if (kind === "3d") return [];
   const { data } = await db().from("print_materials").select("id, name, description").eq("active", true).order("sort");

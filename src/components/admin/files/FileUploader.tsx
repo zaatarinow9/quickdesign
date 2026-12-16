@@ -573,8 +573,8 @@ export function FileUploader({
           materials={askList}
           count={askMaterial.length}
           onClose={() => setAskMaterial(null)}
-          onPick={async (m) => {
-            const r = await setPrintMaterial({ ids: askMaterial, material: m });
+          onPick={async (m, n) => {
+            const r = await setPrintMaterial({ ids: askMaterial, material: m, qty: n });
             setAskMaterial(null);
             setResult(r.error ? { error: r.error } : { ok: r.ok });
             router.refresh();

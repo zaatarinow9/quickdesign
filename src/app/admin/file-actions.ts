@@ -12,7 +12,7 @@ import { logActivity } from "@/lib/admin/log";
 import { sendMail } from "@/lib/email/send";
 import { fileNotifyEmail } from "@/lib/email/project-templates";
 import { deleteObject, headObject, isR2Configured, presignUpload } from "@/lib/files/r2";
-import { PRINT_KINDS, isPrintKind, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { PRINT_KINDS, isPrintKind, isHexColor, type MaterialColor, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
 import { logProjectEvent } from "@/lib/projects/server";
 import { trashFiles, trashFolder } from "@/lib/admin/delete";
 import type { ActionState } from "./document-actions";
@@ -490,18 +490,21 @@ async function printMaterialRows(kind: PrintKind) {
 }
 
 /** Material für Druckdateien festlegen (null = ohne Angabe) */
-export async function setPrintMaterial(input: { ids: string[]; material: string | null }): Promise<{ ok?: string; error?: string }> {
+export async function setPrintMaterial(input: { ids: string[]; material: string | null; qty?: number }): Promise<{ ok?: string; error?: string }> {
   const admin = await assertAdmin();
   const ids = idsSchema.safeParse(input.ids);
   if (!ids.success) return { error: "Keine Dateien gewählt." };
   const m = input.material === null ? null : materialName.safeParse(input.material);
   if (m && !m.success) return { error: "Ungültiges Material." };
   const value = m ? m.data : null;
-  await db().from("files").update({ print_material: value }).in("id", ids.data);
-  await logFileEvents(ids.data, "material", value ?? "keine Angabe", admin.name || admin.email);
+  const q = input.qty === undefined ? undefined : z.number().int().min(1).max(9999).safeParse(input.qty);
+  if (q && !q.success) return { error: "Stückzahl 1 – 9999." };
+  const qty = q?.data;
+  await db().from("files").update(qty === undefined ? { print_material: value } : { print_material: value, print_qty: qty }).in("id", ids.data);
+  await logFileEvents(ids.data, "material", `${value ?? "keine Angabe"}${qty ? ` · ${qty} Stk.` : ""}`, admin.name || admin.email);
   paths();
   revalidatePrint();
-  return { ok: value ? `Material: ${value}` : "Ohne Material gespeichert." };
+  return { ok: `${value ? `Material: ${value}` : "Ohne Material gespeichert."}${qty ? ` · ${qty} Stück` : ""}` };
 }
 
 /** Material anlegen oder ändern */
@@ -517,6 +520,23 @@ export async function savePrintMaterial(input: { id?: string; name: string; desc
   if (error) return { error: "Speichern fehlgeschlagen." };
   revalidatePrint();
   return { ok: input.id ? "Material geändert." : "Material hinzugefügt." };
+}
+
+const materialColorSchema = z.array(z.object({ name: z.string().trim().min(1).max(24), hex: z.string().trim() })).max(60);
+
+/** Farben eines (3D-)Materials speichern */
+export async function savePrintMaterialColors(input: { id: string; colors: MaterialColor[] }): Promise<{ ok?: string; error?: string }> {
+  await assertAdmin();
+  if (!z.string().uuid().safeParse(input.id).success) return { error: "Ungültig." };
+  const c = materialColorSchema.safeParse(input.colors);
+  if (!c.success) return { error: "Farbname fehlt oder ist zu lang (max. 24 Zeichen)." };
+  const colors = c.data.map((x) => ({ name: x.name, hex: x.hex === "transparent" ? x.hex : x.hex.toUpperCase() }));
+  if (colors.some((x) => !isHexColor(x.hex))) return { error: "Ungültiger HEX-Code – Format #RRGGBB." };
+  if (new Set(colors.map((x) => x.name.toLowerCase())).size !== colors.length) return { error: "Diese Farbe gibt es schon." };
+  const { error } = await db().from("print_materials").update({ colors }).eq("id", input.id);
+  if (error) return { error: "Speichern fehlgeschlagen." };
+  revalidatePrint();
+  return { ok: "Farben gespeichert." };
 }
 
 /** Material aus der Auswahl entfernen (bestehende Dateien behalten ihre Angabe) */

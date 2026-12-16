@@ -37,6 +37,8 @@ export type StoredFile = {
   status_changed_at?: string | null;
   /** Druck: gewünschtes Material / Ausführung */
   print_material?: string | null;
+  /** Stückzahl für den Druck (1 = Standard) */
+  print_qty?: number | null;
   project?: { id: string; number: string; title: string; customer_name: string; company_name: string | null } | null;
 };
 
@@ -191,4 +193,16 @@ export const MODEL_EXT = ["stl", "3mf", "obj", "step", "stp", "gcode", "bgcode",
 export const isModelFile = (name: string) => MODEL_EXT.includes((name.split(".").pop() ?? "").toLowerCase());
 
 /** Druck-Material (frei erweiterbare Liste in der Verwaltung) */
-export type PrintMaterial = { id: string; name: string; description: string | null };
+export type MaterialColor = { name: string; hex: string };
+export type PrintMaterial = { id: string; name: string; description: string | null; colors?: MaterialColor[] };
+/** Trennzeichen zwischen Material und Farbe in der gespeicherten Angabe: „PLA oder PETG · Rot“ */
+export const COLOR_SEP = " · ";
+export const isHexColor = (v: string) => /^#[0-9a-f]{6}$/i.test(v) || v === "transparent";
+/** Farbe zu einer gespeicherten Angabe finden (für den Farbpunkt in der Warteschlange) */
+export function materialColorOf(materials: PrintMaterial[], value: string | null | undefined): MaterialColor | null {
+  if (!value) return null;
+  const i = value.lastIndexOf(COLOR_SEP);
+  if (i < 0) return null;
+  const mat = materials.find((m) => m.name === value.slice(0, i));
+  return mat?.colors?.find((c) => c.name === value.slice(i + COLOR_SEP.length)) ?? null;
+}

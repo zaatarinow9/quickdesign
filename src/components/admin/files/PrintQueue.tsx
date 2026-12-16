@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { Check, CheckCheck, Download, Layers, Loader2, Printer, Trash2 } from "lucide-react";
 import { deleteFiles, markPrinted, setPrintMaterial } from "@/app/admin/file-actions";
 import { useFeedback } from "@/components/admin/feedback";
-import { formatBytes, PRINT_KINDS, type PrintKind, type PrintMaterial, type StoredFile } from "@/lib/files/shared";
+import { formatBytes, materialColorOf, PRINT_KINDS, type PrintKind, type PrintMaterial, type StoredFile } from "@/lib/files/shared";
 import { MaterialPicker } from "./MaterialPicker";
+import { ColorSwatch } from "./ColorSwatch";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "./FileIcon";
 
@@ -17,7 +18,8 @@ const time = (iso: string) => new Intl.DateTimeFormat("de-DE", { day: "2-digit",
 export function PrintQueue({ files, thumbs, materials = [], kind = "druck" }: { files: StoredFile[]; thumbs: Record<string, string>; materials?: PrintMaterial[]; kind?: PrintKind }) {
   const { toast, confirm } = useFeedback();
   const router = useRouter();
-  const [picking, setPicking] = useState<{ ids: string[]; current: string | null } | null>(null);
+  const [picking, setPicking] = useState<{ ids: string[]; current: string | null; qty?: number } | null>(null);
+  const [qtys, setQtys] = useState<Record<string, number>>({});
   const [material, setMaterial] = useState<Record<string, string | null>>({});
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -57,18 +59,21 @@ export function PrintQueue({ files, thumbs, materials = [], kind = "druck" }: { 
   };
 
   const matOf = (f: StoredFile) => (f.id in material ? material[f.id] : f.print_material ?? null);
+  const qtyOf = (f: StoredFile) => qtys[f.id] ?? f.print_qty ?? 1;
 
   const picker = picking ? (
     <MaterialPicker
       materials={materials}
       count={picking.ids.length}
       current={picking.current}
+      currentQty={picking.qty}
       onClose={() => setPicking(null)}
-      onPick={async (m) => {
+      onPick={async (m, n) => {
         const ids = picking.ids;
         setPicking(null);
         setMaterial((x) => ({ ...x, ...Object.fromEntries(ids.map((id) => [id, m])) }));
-        const r = await setPrintMaterial({ ids, material: m });
+        setQtys((x) => ({ ...x, ...Object.fromEntries(ids.map((id) => [id, n])) }));
+        const r = await setPrintMaterial({ ids, material: m, qty: n });
         if (r.error) toast(r.error, { tone: "error" });
         else {
           toast(r.ok ?? "Gespeichert.");
@@ -159,17 +164,32 @@ export function PrintQueue({ files, thumbs, materials = [], kind = "druck" }: { 
                 {f.message ? <span className="mt-0.5 block truncate text-xs text-ink/80">💬 {f.message}</span> : null}
               </span>
             </Link>
+            <button
+              type="button"
+              onClick={() => setPicking({ ids: [f.id], current: matOf(f), qty: qtyOf(f) })}
+              title="Stückzahl ändern"
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center rounded-xl px-3 text-sm font-bold tabular-nums",
+                qtyOf(f) > 1 ? "bg-ink text-white hover:bg-ink/85" : "text-stone-dark ring-1 ring-ink/10 hover:bg-ink/[0.04]",
+              )}
+            >
+              {qtyOf(f)}×
+            </button>
             {materials.length || matOf(f) ? (
               <button
                 type="button"
-                onClick={() => setPicking({ ids: [f.id], current: matOf(f) })}
+                onClick={() => setPicking({ ids: [f.id], current: matOf(f), qty: qtyOf(f) })}
                 title="Material ändern"
                 className={cn(
                   "hidden h-10 max-w-[16rem] shrink-0 items-center gap-1.5 truncate rounded-xl px-3 text-xs font-semibold md:inline-flex",
                   matOf(f) ? "bg-accent/10 text-accent hover:bg-accent/15" : "text-stone-dark ring-1 ring-dashed ring-ink/20 hover:bg-ink/[0.04]",
                 )}
               >
-                <Layers className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{matOf(f) ?? "Material wählen"}</span>
+                {(() => {
+                  const c = materialColorOf(materials, matOf(f));
+                  return c ? <ColorSwatch color={c} className="size-3.5" /> : <Layers className="size-3.5 shrink-0" aria-hidden />;
+                })()}{" "}
+                <span className="truncate">{matOf(f) ?? "Material wählen"}</span>
               </button>
             ) : null}
             <button
