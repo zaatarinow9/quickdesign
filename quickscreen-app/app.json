@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "QuickScreen",
+    "slug": "quickscreen",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "quickscreen",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#09090b",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "de.quickdesign24.quickscreen",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "de",
+        "CFBundleLocalizations": ["de", "ar", "tr", "en", "fr", "pl", "ru", "uk"]
+      }
+    },
+    "android": {
+      "package": "de.quickdesign24.quickscreen",
+      "adaptiveIcon": { "backgroundColor": "#09090b", "foregroundImage": "./assets/images/splash-icon.png" }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-web-browser",
+      [
+        "expo-font",
+        { "fonts": ["./assets/fonts/Thmanyah-Regular.otf", "./assets/fonts/Thmanyah-Medium.otf", "./assets/fonts/Thmanyah-Bold.otf"] }
+      ],
+      [
+        "expo-splash-screen",
+        { "backgroundColor": "#09090b", "image": "./assets/images/splash-icon.png", "imageWidth": 120 }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "QuickScreen braucht Zugriff auf deine Videos, damit du sie auf deine Bildschirme senden kannst.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": false },
+    "extra": { "router": {} },
+    "owner": "quickdesigns"
+  }
+}
