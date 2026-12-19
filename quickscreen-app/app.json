@@ -15,12 +15,24 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "de",
-        "CFBundleLocalizations": ["de", "ar", "tr", "en", "fr", "pl", "ru", "uk"]
+        "CFBundleLocalizations": [
+          "de",
+          "ar",
+          "tr",
+          "en",
+          "fr",
+          "pl",
+          "ru",
+          "uk"
+        ]
       }
     },
     "android": {
       "package": "de.quickdesign24.quickscreen",
-      "adaptiveIcon": { "backgroundColor": "#09090b", "foregroundImage": "./assets/images/splash-icon.png" }
+      "adaptiveIcon": {
+        "backgroundColor": "#09090b",
+        "foregroundImage": "./assets/images/splash-icon.png"
+      }
     },
     "plugins": [
       "expo-router",
@@ -29,11 +41,21 @@
       "expo-web-browser",
       [
         "expo-font",
-        { "fonts": ["./assets/fonts/Thmanyah-Regular.otf", "./assets/fonts/Thmanyah-Medium.otf", "./assets/fonts/Thmanyah-Bold.otf"] }
+        {
+          "fonts": [
+            "./assets/fonts/Thmanyah-Regular.otf",
+            "./assets/fonts/Thmanyah-Medium.otf",
+            "./assets/fonts/Thmanyah-Bold.otf"
+          ]
+        }
       ],
       [
         "expo-splash-screen",
-        { "backgroundColor": "#09090b", "image": "./assets/images/splash-icon.png", "imageWidth": 120 }
+        {
+          "backgroundColor": "#09090b",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
       ],
       [
         "expo-image-picker",
@@ -44,8 +66,15 @@
         }
       ]
     ],
-    "experiments": { "typedRoutes": false },
-    "extra": { "router": {} },
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c4506c50-99c3-472a-b1bc-baa9c97dc55c"
+      }
+    },
     "owner": "quickdesigns"
   }
 }
