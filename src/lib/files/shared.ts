@@ -206,3 +206,32 @@ export function materialColorOf(materials: PrintMaterial[], value: string | null
   const mat = materials.find((m) => m.name === value.slice(0, i));
   return mat?.colors?.find((c) => c.name === value.slice(i + COLOR_SEP.length)) ?? null;
 }
+
+/* ------------------------------ 3D-Druck: Kundenordner ------------------------------ */
+
+/** Offene Kundenordner: 3D-Druck/Kunden/<Kunde>/{3D,Laser,Hartschaum} */
+export const JOBS_ROOT = "3D-Druck/Kunden";
+/** Fertige Kundenordner: 3D-Druck/Erledigt/<Datum>/<Kunde> */
+export const JOBS_DONE_ROOT = "3D-Druck/Erledigt";
+export const JOB_SECTIONS = ["3D", "Laser", "Hartschaum"] as const;
+export type JobSection = (typeof JOB_SECTIONS)[number];
+/** Ordnername aus einem hochgeladenen Ordner der richtigen Abteilung zuordnen ("laser-dateien" → "Laser") */
+export function canonicalSection(name: string): string {
+  const n = name.toLowerCase().replace(/[\s_\-.]+/g, "");
+  if (/^3d|^druck3d|^stl|^3ddruck/.test(n) || n === "3d") return "3D";
+  if (/laser|gravur|lasern/.test(n)) return "Laser";
+  if (/hartschaum|schaum|forex|pvc|kapa|dibond/.test(n)) return "Hartschaum";
+  return name;
+}
+/** Hochgeladene Ordnerpfade unter dem Kundenordner-Bereich vereinheitlichen.
+ *  base = JOBS_ROOT: erstes Segment = Kunde, zweites = Abteilung; base = Kundenordner: erstes Segment = Abteilung */
+export function mapJobDir(base: string, dir: string): string {
+  const segs = dir.split("/").filter(Boolean);
+  if (base === JOBS_ROOT) {
+    if (!segs.length) return "Ohne Kundenordner";
+    if (segs.length > 1) segs[1] = canonicalSection(segs[1]);
+    return segs.join("/");
+  }
+  if (base.startsWith(`${JOBS_ROOT}/`) && base.split("/").length === 3 && segs.length) segs[0] = canonicalSection(segs[0]);
+  return segs.join("/");
+}

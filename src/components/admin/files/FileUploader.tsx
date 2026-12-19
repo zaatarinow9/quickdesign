@@ -119,6 +119,7 @@ export function FileUploader({
   const lastPaint = useRef(0);
   const previewJobs = useRef<{ id: string; file: File }[]>([]);
   const previewRunning = useRef(false);
+  const oneShot = useRef(false);
   useEffect(() => {
     optsRef.current = opts;
     targetRef.current = targetFolder;
@@ -190,11 +191,21 @@ export function FileUploader({
             const it = chunk[cursor++];
             set(it, { state: "laedt", progress: 0 });
             try {
-              await putFile(it.url!, it.file, it.contentType!, (loaded) => set(it, { progress: loaded }), (x) => {
-                xhrs.current.add(x);
-                x.addEventListener("loadend", () => xhrs.current.delete(x));
-              });
-              set(it, { state: "fertig", progress: it.file.size });
+              // bei Verbindungsfehlern automatisch bis zu 3× neu versuchen
+              for (let attempt = 1; ; attempt++) {
+                try {
+                  await putFile(it.url!, it.file, it.contentType!, (loaded) => set(it, { progress: loaded }), (x) => {
+                    xhrs.current.add(x);
+                    x.addEventListener("loadend", () => xhrs.current.delete(x));
+                  });
+                  break;
+                } catch (e) {
+                  if (cancelled.current || attempt >= 4 || (e instanceof Error && e.message === "Abgebrochen")) throw e;
+                  set(it, { progress: 0, error: `Neuer Versuch ${attempt} …` });
+                  await new Promise((r) => setTimeout(r, 1500 * attempt));
+                }
+              }
+              set(it, { state: "fertig", progress: it.file.size, error: undefined });
               okIds.push(it.id!);
             } catch (e) {
               set(it, { state: "fehler", error: e instanceof Error ? e.message : "Fehler" });
@@ -230,6 +241,12 @@ export function FileUploader({
     } finally {
       running.current = false;
       paint(true);
+      // per Knopf gesetztes Ziel gilt nur für diesen Vorgang
+      if (oneShot.current && !items.current.some((i) => i.state === "wartet")) {
+        oneShot.current = false;
+        targetRef.current = folder;
+        setDest({ mode: defaultTarget, path: folder });
+      }
       // falls während des Abschlusses neue Dateien kamen
       if (!cancelled.current && items.current.some((i) => i.state === "wartet")) void process();
     }
@@ -274,6 +291,22 @@ export function FileUploader({
     items.current = items.current.filter((i) => i.state === "wartet" || i.state === "laedt" || i.state === "vorbereitet");
     paint(true);
   };
+
+  // Knöpfe auf der Seite können ein Ziel setzen und die Auswahl öffnen: window.dispatchEvent(new CustomEvent("qd-upload-to", { detail: { path, pick } }))
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ path: string; pick?: "files" | "dir" }>).detail;
+      if (!d || typeof d.path !== "string") return;
+      targetRef.current = d.path;
+      destModeRef.current = "andere";
+      oneShot.current = true;
+      setDest({ mode: "andere", path: d.path });
+      if (d.pick === "files") fileInput.current?.click();
+      else if (d.pick === "dir") dirInput.current?.click();
+    };
+    window.addEventListener("qd-upload-to", on);
+    return () => window.removeEventListener("qd-upload-to", on);
+  }, []);
 
   // Drag & Drop auf der ganzen Seite: Dateien oder Ordner irgendwo loslassen
   const addRef = useRef(add);
@@ -383,6 +416,16 @@ export function FileUploader({
             ))}
           </select>
           <span className="basis-full truncate text-xs text-stone-dark sm:basis-auto">→ {targetFolder || "Alle Dateien"}</span>
+        </div>
+      ) : dest.mode === "andere" ? (
+        <div className="flex items-center gap-2 rounded-xl bg-accent/[0.07] px-3.5 py-2 text-sm ring-1 ring-accent/30">
+          <FolderUp className="size-4 text-accent" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            Ziel: <b>{dest.path.split("/").slice(-2).join(" › ")}</b>
+          </span>
+          <button type="button" onClick={() => { oneShot.current = false; setDest({ mode: defaultTarget, path: folder }); }} className="rounded-md px-2 py-1 text-xs hover:bg-ink/[0.05]">
+            Zurücksetzen
+          </button>
         </div>
       ) : null}
 

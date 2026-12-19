@@ -12,7 +12,7 @@ import { logActivity } from "@/lib/admin/log";
 import { sendMail } from "@/lib/email/send";
 import { fileNotifyEmail } from "@/lib/email/project-templates";
 import { deleteObject, headObject, isR2Configured, presignUpload } from "@/lib/files/r2";
-import { PRINT_KINDS, isPrintKind, isHexColor, type MaterialColor, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { JOBS_ROOT, JOBS_DONE_ROOT, JOB_SECTIONS, mapJobDir, PRINT_KINDS, isPrintKind, isHexColor, type MaterialColor, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
 import { logProjectEvent } from "@/lib/projects/server";
 import { trashFiles, trashFolder } from "@/lib/admin/delete";
 import type { ActionState } from "./document-actions";
@@ -98,7 +98,7 @@ export async function startUpload(input: z.input<typeof startSchema>): Promise<{
     name: f.name,
     size: f.size,
     content_type: f.type || "application/octet-stream",
-    folder: joinFolder(base, f.dir),
+    folder: joinFolder(base, mapJobDir(base, f.dir ?? "")),
     category: parsed.data.category || null,
     project_id: projectId,
     customer_id: customerId,
@@ -107,7 +107,7 @@ export async function startUpload(input: z.input<typeof startSchema>): Promise<{
     uploaded_by: admin.name || admin.email,
     complete: false,
   }));
-  await ensureFolders(rows.map((r) => r.folder), admin.email);
+  await ensureFolders([...rows.map((r) => r.folder), ...jobSectionFolders(rows.map((r) => r.folder))], admin.email);
   // Kundenordner mit dem Kunden verknüpfen
   if (customerId && base.startsWith("Kunden/")) {
     const customerFolder = base.split("/").slice(0, 2).join("/");
@@ -561,4 +561,50 @@ export async function movePrintMaterial(input: { id: string; dir: -1 | 1; kind?:
   ]);
   revalidatePrint();
   return {};
+}
+
+/* ------------------------------ 3D-Druck: Kundenordner ------------------------------ */
+
+/** zu jedem Kundenordner unter JOBS_ROOT die drei Abteilungsordner (3D, Laser, Hartschaum) */
+function jobSectionFolders(folders: string[]): string[] {
+  const out = new Set<string>();
+  for (const f of folders) {
+    if (!f.startsWith(`${JOBS_ROOT}/`)) continue;
+    const job = f.split("/").slice(0, 3).join("/");
+    if (job.split("/").length === 3 && !job.endsWith("/Ohne Kundenordner")) for (const s of JOB_SECTIONS) out.add(`${job}/${s}`);
+  }
+  return [...out];
+}
+
+/** Neuen Kundenordner mit 3D / Laser / Hartschaum anlegen */
+export async function createJobFolder(name: string): Promise<{ path?: string; error?: string }> {
+  const admin = await assertAdmin();
+  const clean = normalizeFolder(String(name ?? "").replace(/\//g, "-"));
+  if (!clean) return { error: "Bitte den Kundennamen eingeben." };
+  const path = joinFolder(JOBS_ROOT, clean);
+  await ensureFolders([path, ...JOB_SECTIONS.map((s) => `${path}/${s}`)], admin.email);
+  await logActivity(admin.email, "angelegt", "ordner", null, `Kundenordner „${clean}“`);
+  paths();
+  revalidatePath("/admin/dateien/3d-druck");
+  return { path };
+}
+
+/** Kundenordner fertig → 3D-Druck/Erledigt/<Datum>/<Kunde>; zurück → 3D-Druck/Kunden/<Kunde> */
+export async function finishJobFolder(input: { path: string; reopen?: boolean }): Promise<{ ok?: string; error?: string }> {
+  const admin = await assertAdmin();
+  const from = normalizeFolder(input.path);
+  const name = from.split("/").pop() ?? "";
+  const valid = input.reopen ? from.startsWith(`${JOBS_DONE_ROOT}/`) && from.split("/").length === 4 : from.startsWith(`${JOBS_ROOT}/`) && from.split("/").length === 3;
+  if (!valid || !name) return { error: "Ungültiger Ordner." };
+  const target = input.reopen ? JOBS_ROOT : joinFolder(JOBS_DONE_ROOT, datePrefix());
+  const to = joinFolder(target, name);
+  const { data: exists } = await db().from("file_folders").select("path").eq("path", to).maybeSingle();
+  if (exists) return { error: `„${name}“ gibt es dort schon – bitte zuerst umbenennen.` };
+  await ensureFolders([target], admin.email);
+  const { error } = await db().rpc("rename_file_folder", { p_old: from, p_new: to });
+  if (error) return { error: "Verschieben fehlgeschlagen." };
+  await logActivity(admin.email, "verschoben", "ordner", null, `„${from}“ → „${to}“`);
+  paths();
+  revalidatePath("/admin/dateien/3d-druck");
+  return { ok: input.reopen ? `„${name}“ ist wieder offen.` : `„${name}“ ist fertig und liegt im Archiv.` };
 }

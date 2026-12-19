@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { fileTypeGroups, isFileStatus, PRINT_KINDS, type FileStatus, type FolderEntry, type PrintKind, type PrintMaterial, type StoredFile } from "./shared";
+import { fileTypeGroups, isFileStatus, JOBS_DONE_ROOT, JOBS_ROOT, JOB_SECTIONS, PRINT_KINDS, type FileStatus, type FolderEntry, type PrintKind, type PrintMaterial, type StoredFile } from "./shared";
 
 const COLS = "id, name, size, content_type, folder, category, status_changed_at, print_material, print_qty, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
 
@@ -242,4 +242,64 @@ export async function printMaterials(kind: PrintKind = "druck"): Promise<PrintMa
   if (kind === "3d") return [];
   const { data } = await db().from("print_materials").select("id, name, description").eq("active", true).order("sort");
   return (data ?? []) as PrintMaterial[];
+}
+
+/* ------------------------------ 3D-Druck: Kundenordner ------------------------------ */
+
+export type JobFolder = { path: string; name: string; total: number; size: number; last: string | null; sections: { name: string; path: string; count: number; size: number }[]; loose: number };
+
+/** Kundenordner unter `root` (offen: 3D-Druck/Kunden, fertig: 3D-Druck/Erledigt/<Datum>) mit Dateizahlen je Abteilung */
+export async function jobFolders(): Promise<{ open: JobFolder[]; done: (JobFolder & { date: string })[] }> {
+  const [{ data: stats }, { data: metas }] = await Promise.all([
+    db().from("file_folder_stats").select("folder, file_count, total_size, last_upload").like("folder", "3D-Druck/%"),
+    db().from("file_folders").select("path").like("path", "3D-Druck/%"),
+  ]);
+  const map = new Map<string, JobFolder & { date: string }>();
+  const jobOf = (path: string) => {
+    let job: string, date = "";
+    if (path.startsWith(`${JOBS_ROOT}/`)) job = path.split("/").slice(0, 3).join("/");
+    else if (path.startsWith(`${JOBS_DONE_ROOT}/`)) {
+      const s = path.split("/");
+      if (s.length < 4) return null;
+      job = s.slice(0, 4).join("/");
+      date = s[2];
+    } else return null;
+    if (job.split("/").length < 3) return null;
+    const j = map.get(job) ?? { path: job, name: job.split("/").pop()!, total: 0, size: 0, last: null, sections: [], loose: 0, date };
+    map.set(job, j);
+    return j;
+  };
+  const section = (j: JobFolder, name: string) => {
+    let s = j.sections.find((x) => x.name === name);
+    if (!s) j.sections.push((s = { name, path: `${j.path}/${name}`, count: 0, size: 0 }));
+    return s;
+  };
+  for (const m of metas ?? []) {
+    const p = String(m.path), j = jobOf(p);
+    if (!j) continue;
+    const rest = p.slice(j.path.length + 1).split("/")[0];
+    if (rest) section(j, rest);
+  }
+  for (const r of stats ?? []) {
+    const p = String(r.folder ?? ""), j = jobOf(p);
+    if (!j) continue;
+    const n = Number(r.file_count), sz = Number(r.total_size);
+    j.total += n;
+    j.size += sz;
+    if (!j.last || (r.last_upload && r.last_upload > j.last)) j.last = r.last_upload;
+    const rest = p.slice(j.path.length + 1).split("/")[0];
+    if (!rest) j.loose += n;
+    else {
+      const s = section(j, rest);
+      s.count += n;
+      s.size += sz;
+    }
+  }
+  const order = (n: string) => { const i = (JOB_SECTIONS as readonly string[]).indexOf(n); return i < 0 ? 99 : i; };
+  for (const j of map.values()) j.sections.sort((a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name, "de"));
+  const all = [...map.values()];
+  return {
+    open: all.filter((j) => j.path.startsWith(`${JOBS_ROOT}/`)).sort((a, b) => (b.last ?? "").localeCompare(a.last ?? "") || a.name.localeCompare(b.name, "de")),
+    done: all.filter((j) => j.path.startsWith(`${JOBS_DONE_ROOT}/`)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40),
+  };
 }

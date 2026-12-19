@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Archive, ChevronRight, Cuboid, Layers, Printer } from "lucide-react";
 import { isR2Configured } from "@/lib/files/r2";
-import { listFiles, printDays, printMaterials, projectOptions, teamMembers, thumbnailUrls } from "@/lib/files/server";
-import { formatBytes, MODEL_EXT, PRINT_KINDS, printDayLabel, printFolderFor, type PrintKind } from "@/lib/files/shared";
+import { jobFolders, listFiles, printDays, printMaterials, projectOptions, teamMembers, thumbnailUrls } from "@/lib/files/server";
+import { formatBytes, JOBS_ROOT, MODEL_EXT, PRINT_KINDS, printDayLabel, printFolderFor, type PrintKind } from "@/lib/files/shared";
 import { todayBerlin } from "@/lib/documents/format";
 import { FileUploader } from "./FileUploader";
 import { PrintQueue } from "./PrintQueue";
 import { MaterialManager } from "./MaterialManager";
+import { JobBoard, UploadHere } from "./JobBoard";
 import { Card, PageHeader } from "@/components/admin/ui";
 
 const href = (p: string) => `/admin/dateien?ordner=${encodeURIComponent(p)}`;
@@ -17,13 +18,14 @@ export async function PrintPage({ kind }: { kind: PrintKind }) {
   const is3d = kind === "3d";
   const today = todayBerlin();
   // Warteschlange + (nur Papier) noch nicht erledigte Dateien aus dem alten Tagesordner von heute
-  const [queue, legacy, days, projects, team, materials] = await Promise.all([
+  const [queue, legacy, days, projects, team, materials, jobs] = await Promise.all([
     listFiles({ folder: k.queue }),
     is3d ? Promise.resolve([]) : listFiles({ folder: printFolderFor(today) }),
     printDays(120, kind),
     projectOptions(),
     teamMembers(),
     printMaterials(kind),
+    is3d ? jobFolders() : Promise.resolve(null),
   ]);
   const files = [...queue, ...legacy.filter((f) => f.status !== "erledigt")].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const thumbs = await thumbnailUrls(files);
@@ -37,16 +39,18 @@ export async function PrintPage({ kind }: { kind: PrintKind }) {
         title={k.label}
         description={
           is3d
-            ? `Oben die Warteschlange für den 3D-Drucker (STL, 3MF, OBJ, STEP, G-Code …). Nach dem Drucken abhaken – die Datei wandert automatisch in den Ordner des Drucktages.`
+            ? "Oben die Kundenordner mit 3D, Laser und Hartschaum – ganze Ordner einfach auf die Seite ziehen. Darunter die Warteschlange für den 3D-Drucker: nach dem Drucken abhaken, die Datei wandert automatisch in den Ordner des Drucktages."
             : "Oben die Warteschlange „Heute drucken“. Nach dem Drucken abhaken – die Datei wandert automatisch in den Ordner des Drucktages."
         }
       />
-      <FileUploader projects={projects} team={team} configured={isR2Configured()} folder={k.queue} compact materials={is3d ? undefined : materials} materials3d={is3d ? materials : undefined} />
+      <FileUploader projects={projects} team={team} configured={isR2Configured()} folder={is3d ? JOBS_ROOT : k.queue} compact materials={is3d ? undefined : materials} materials3d={is3d ? materials : undefined} />
+      {jobs ? <JobBoard open={jobs.open} done={jobs.done} /> : null}
       <Card
         padded={false}
         title={
           <span className="flex items-center gap-2">
             <Icon className="size-4 text-accent" aria-hidden /> {k.queueLabel} {files.length ? <span className="rounded-full bg-accent px-2 text-xs text-white">{files.length}</span> : null}
+            {is3d ? <span className="ml-auto"><UploadHere path={k.queue} label="Dateien zum Drucken" /></span> : null}
           </span>
         }
       >
