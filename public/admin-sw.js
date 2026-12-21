@@ -36,6 +36,10 @@ self.addEventListener("push", (event) => {
         badge: BADGE,
         tag: d.tag || undefined,
         renotify: !!d.tag,
+        // Chat: bleibt stehen, bis man draufklickt (Windows/macOS), mit Ton
+        requireInteraction: !!d.sticky,
+        silent: false,
+        vibrate: d.sticky ? [200, 100, 200] : undefined,
         timestamp: Date.now(),
         data: { url: d.url || "/admin", id: d.id, category: d.category },
       });

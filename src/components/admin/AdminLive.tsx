@@ -17,6 +17,7 @@ const RELEVANT: [string, string[]][] = [
   ["/admin/shop", ["shop_orders"]],
   ["/admin/aufmass", ["measurements", "measurement_items"]],
   ["/admin/zeiten", ["time_entries"]],
+  ["/admin/chat", ["staff_chat_messages"]],
 ];
 const MIN_GAP = 4000;
 
@@ -62,7 +63,7 @@ export function AdminLive({ url, anonKey }: { url: string; anonKey: string }) {
     const onChange = (msg: { payload?: { t?: string } }) => {
       const table = msg.payload?.t;
       const rule = RELEVANT.find(([prefix]) => path.current === prefix || path.current.startsWith(`${prefix}/`));
-      if (rule && table && !rule[1].includes(table)) return;
+      if (rule && table && table !== "staff_chat_messages" && !rule[1].includes(table)) return;
       schedule();
     };
     const channel = supabase.channel("qd-admin-live").on("broadcast", { event: "changed" }, onChange).subscribe();

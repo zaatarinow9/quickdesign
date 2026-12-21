@@ -11,6 +11,7 @@ import { PushRuntime } from "@/components/admin/push/PushRuntime";
 import { NoteBubble } from "@/components/admin/notes/NoteBubble";
 import { getPrefs } from "@/lib/push/server";
 import { listNotes } from "@/lib/notes/server";
+import { chatUnreadTotal } from "@/lib/chat/server";
 import { signOut } from "@/app/admin/auth-actions";
 import { Sidebar } from "@/components/admin/Sidebar";
 import { AdminLive } from "@/components/admin/AdminLive";
@@ -29,7 +30,7 @@ export default async function PanelLayout({
   modal: React.ReactNode;
 }) {
   const [admin, newInquiries] = await Promise.all([requireAdmin(), countNewInquiries()]);
-  const [tasks, running, notifications, { data: profile }, appointmentsToday, pushPrefs, notes] = await Promise.all([
+  const [tasks, running, notifications, { data: profile }, appointmentsToday, pushPrefs, notes, chatUnread] = await Promise.all([
     taskBadge(admin.email),
     runningEntry(admin.email),
     getNotifications(admin.email),
@@ -37,6 +38,7 @@ export default async function PanelLayout({
     todayCount(admin.email, todayBerlin()),
     getPrefs(admin.email),
     listNotes(admin.email),
+    chatUnreadTotal(admin.email).catch(() => 0),
   ]);
   return (
     <FeedbackProvider>
@@ -47,6 +49,7 @@ export default async function PanelLayout({
           openTasks={tasks.open}
           unreadTasks={tasks.unread.length}
           todayAppointments={appointmentsToday}
+          chatUnread={chatUnread}
           notifications={notifications}
           user={{ name: profile?.display_name || admin.name || admin.email, email: admin.email, role: roleLabels[admin.role], avatar: profile?.avatar_url ?? null }}
           signOut={signOut}

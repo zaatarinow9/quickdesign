@@ -105,3 +105,35 @@ export async function dispatchNotification(id: number) {
   );
   return { sent };
 }
+
+/**
+ * Chat-Nachricht direkt an die Browser bestimmter Personen – IMMER (ohne Kategorien und Ruhezeiten),
+ * damit dringende Nachrichten nie verloren gehen. Die Benachrichtigung bleibt stehen, bis sie angeklickt wird.
+ */
+export async function pushChat(emails: string[], msg: { title: string; body: string; url: string; tag: string; urgent: boolean }) {
+  const targets = new Set(emails.map((e) => e.toLowerCase()));
+  if (!targets.size) return { sent: 0 };
+  const client = db();
+  const { data: subs } = await client.from("staff_web_push").select("id, user_email, endpoint, p256dh, auth");
+  const list = (subs ?? []).filter((s) => targets.has(s.user_email.toLowerCase()));
+  if (!list.length) return { sent: 0 };
+  const keys = await vapidKeys();
+  const payload = JSON.stringify({ title: msg.title, body: msg.body, url: msg.url, category: "chat", tag: msg.tag, sticky: true, urgent: msg.urgent });
+  let sent = 0;
+  await Promise.all(
+    list.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+          TTL: 24 * 3600,
+          urgency: "high",
+          vapidDetails: { subject: env.siteUrl.startsWith("https://") ? env.siteUrl : "mailto:info@quickdesign24.de", publicKey: keys.publicKey, privateKey: keys.privateKey },
+        });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await client.from("staff_web_push").delete().eq("id", s.id);
+      }
+    }),
+  );
+  return { sent };
+}

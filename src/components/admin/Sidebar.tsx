@@ -18,6 +18,7 @@ import {
   ListChecks,
   Trash2,
   LayoutDashboard,
+  MessageCircle,
   LogOut,
   Megaphone,
   Menu,
@@ -43,9 +44,15 @@ import { cn } from "@/lib/utils";
 type Item = { href: string; label: string; icon: typeof Inbox; badge?: number; badgeMuted?: boolean; exact?: boolean };
 type Group = { title: string; items: Item[] };
 
-function groups(fullAccess: boolean, newInquiries: number, openTasks: number, unreadTasks: number, todayAppointments: number): Group[] {
+function groups(fullAccess: boolean, newInquiries: number, openTasks: number, unreadTasks: number, todayAppointments: number, chatUnread: number): Group[] {
   return [
-    { title: "", items: [{ href: "/admin", label: "Übersicht", icon: LayoutDashboard, exact: true }] },
+    {
+      title: "",
+      items: [
+        { href: "/admin", label: "Übersicht", icon: LayoutDashboard, exact: true },
+        { href: "/admin/chat", label: "Chat", icon: MessageCircle, badge: chatUnread },
+      ],
+    },
     {
       title: "Kunden & Aufträge",
       items: [
@@ -111,6 +118,7 @@ export function Sidebar({
   openTasks = 0,
   unreadTasks = 0,
   todayAppointments = 0,
+  chatUnread = 0,
   notifications,
   user,
   signOut,
@@ -120,6 +128,7 @@ export function Sidebar({
   openTasks?: number;
   unreadTasks?: number;
   todayAppointments?: number;
+  chatUnread?: number;
   notifications: { items: Parameters<typeof NotificationBell>[0]["items"]; unread: number };
   user: { name: string; email: string; role: string; avatar?: string | null };
   signOut: () => Promise<void>;
@@ -164,7 +173,7 @@ export function Sidebar({
           </Link>
         ))}
       </div>
-      {groups(fullAccess, newInquiries, openTasks, unreadTasks, todayAppointments).map((g) => (
+      {groups(fullAccess, newInquiries, openTasks, unreadTasks, todayAppointments, chatUnread).map((g) => (
         <div key={g.title || "root"}>
           {g.title ? <p className="mb-1.5 px-3 text-[0.7rem] font-medium uppercase tracking-wider text-paper/35">{g.title}</p> : null}
           <ul className="space-y-0.5">
