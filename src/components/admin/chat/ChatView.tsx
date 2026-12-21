@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, CheckCircle2, Download, Eraser, FileText, FolderOpen, Loader2, Megaphone, MoreVertical, Paperclip, Search, Send, Siren, Trash2, Users, X } from "lucide-react";
-import { clearChat, deleteChatMessage, pollChat, searchChatFiles, sendChatMessage, sendTestPush, startChatUpload } from "@/app/admin/chat-actions";
+import { BellRing, Check, CheckCheck, CheckCircle2, Info, SmilePlus, Download, Eraser, FileText, FolderOpen, Loader2, Megaphone, MoreVertical, Paperclip, Search, Send, Siren, Trash2, Users, X } from "lucide-react";
+import { clearChat, deleteChatMessage, pollChat, reactChat, searchChatFiles, sendChatMessage, sendTestPush, startChatUpload } from "@/app/admin/chat-actions";
 import { enablePush, pushActiveHere, pushSupported } from "@/components/admin/push/client";
 import { Avatar } from "@/components/admin/tasks/TaskBits";
-import { fmtSize, isImage, preview, type ChatAttachment, type ChatConversation, type ChatMessage } from "@/lib/chat/shared";
+import { fmtSize, isImage, preview, REACTIONS, type ChatAttachment, type ChatConversation, type ChatMessage, type ChatReaction, type ChatReadState } from "@/lib/chat/shared";
 import type { TeamMember } from "@/lib/tasks/shared";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ const dirOf = (s: string) => (/[\u0590-\u08ff]/.test(s) ? "rtl" : "auto");
 
 /** Anhang, der gerade vorbereitet wird */
 type Draft = { id: string; name: string; size: number; type: string; progress: number; key?: string; fileId?: string; error?: string; preview?: string };
+type Meta = { reads: ChatReadState[]; reactions: ChatReaction[]; members: string[] };
 type SiteFile = { id: string; name: string; size: number; type: string; folder: string; created_at: string };
 
 function putWithProgress(url: string, file: File, contentType: string, onProgress: (p: number) => void) {
@@ -42,6 +43,7 @@ export function ChatView({
   conversations: initConvs,
   activeKey,
   initial,
+  initialMeta,
   listFirst,
   canModerate,
 }: {
@@ -50,6 +52,7 @@ export function ChatView({
   conversations: ChatConversation[];
   activeKey: string;
   initial: ChatMessage[];
+  initialMeta: Meta;
   listFirst: boolean;
   canModerate: boolean;
 }) {
@@ -67,18 +70,37 @@ export function ChatView({
   const [picker, setPicker] = useState(false);
   const [menu, setMenu] = useState(false);
   const [msgMenu, setMsgMenu] = useState<number | null>(null);
+  const [meta, setMeta] = useState<Meta>(initialMeta);
+  const [picking, setPicking] = useState<number | null>(null);
+  const [infoFor, setInfoFor] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastId = useRef(initial.at(-1)?.id ?? 0);
+  const firstId = useRef(initial[0]?.id ?? 0);
   const since = useRef(new Date().toISOString());
   const active = convs.find((c) => c.key === activeKey) ?? convs[0];
   const nameOf = (email: string) => (email === me ? "Du" : (team.find((m) => m.email === email)?.name ?? email));
 
+  /** Wer hat Nachricht m gesehen? */
+  const seenBy = (id: number) => meta.members.filter((e) => (meta.reads.find((r) => r.email === e)?.last_read_id ?? 0) >= id);
+  const reactionsOf = (id: number) => meta.reactions.filter((r) => r.message_id === id);
+
+  const react = async (id: number, emoji: string) => {
+    setPicking(null);
+    const mine = meta.reactions.find((r) => r.message_id === id && r.user_email === me);
+    const next = mine?.emoji === emoji ? null : emoji;
+    // sofort anzeigen, Server bestätigt beim nächsten Abgleich
+    setMeta((cur) => ({ ...cur, reactions: [...cur.reactions.filter((r) => !(r.message_id === id && r.user_email === me)), ...(next ? [{ message_id: id, user_email: me, emoji: next }] : [])] }));
+    const r = await reactChat(id, next).catch(() => null);
+    if (!r?.ok) setErr(r && !r.ok ? r.error : "Reaktion fehlgeschlagen.");
+  };
+
   const poll = useCallback(async () => {
     const started = new Date().toISOString();
-    const r = await pollChat(activeKey, lastId.current, since.current).catch(() => null);
+    const r = await pollChat(activeKey, lastId.current, since.current, firstId.current).catch(() => null);
     if (!r?.ok) return;
+    setMeta(r.data.meta);
     since.current = started;
     const fresh = r.data.messages.filter((m) => m.id > lastId.current);
     if (fresh.length) lastId.current = fresh.at(-1)!.id;
@@ -331,7 +353,7 @@ export function ChatView({
           </div>
         ) : null}
 
-        <div ref={scroller} className="flex-1 space-y-1.5 overflow-y-auto bg-[#f4f2ee] px-3 py-4 sm:px-6" onClick={() => msgMenu !== null && setMsgMenu(null)}>
+        <div ref={scroller} className="flex-1 space-y-1.5 overflow-y-auto bg-[#f4f2ee] px-3 py-4 sm:px-6" onClick={() => (msgMenu !== null || picking !== null) && (setMsgMenu(null), setPicking(null))}>
           {!msgs.length ? <p className="py-16 text-center text-sm text-stone-dark">Noch keine Nachrichten. Schreib die erste – Dateien einfach hier hineinziehen.</p> : null}
           {msgs.map((m, i) => {
             const mine = m.sender_email === me;
@@ -347,14 +369,24 @@ export function ChatView({
                     <span className="rounded-full bg-white px-3 py-1 text-[0.72rem] font-medium text-stone-dark shadow-sm">{d}</span>
                   </div>
                 ) : null}
-                <div className={cn("group flex items-end gap-2", mine ? "justify-end" : "justify-start", !grouped && "mt-3")}>
+                <div className={cn("group flex items-end gap-2", mine ? "justify-end" : "justify-start", !grouped && "mt-3", reactionsOf(m.id).length > 0 && "mb-4")}>
                   {!mine && !active.email ? <span className="w-8 shrink-0">{!grouped ? <Avatar email={m.sender_email} team={team} size={32} /> : null}</span> : null}
-                  {mine && canDel ? (
-                    <MsgActions open={msgMenu === m.id} onToggle={() => setMsgMenu(msgMenu === m.id ? null : m.id)} onDelete={() => void removeMsg(m.id)} />
+                  {mine && m.id > 0 && !m.deleted_at ? (
+                    <MsgTools
+                      side="left"
+                      picking={picking === m.id}
+                      menuOpen={msgMenu === m.id}
+                      onPick={() => setPicking(picking === m.id ? null : m.id)}
+                      onReact={(e) => void react(m.id, e)}
+                      onMenu={() => setMsgMenu(msgMenu === m.id ? null : m.id)}
+                      onInfo={() => setInfoFor(m.id)}
+                      onDelete={canDel ? () => void removeMsg(m.id) : undefined}
+                    />
                   ) : null}
                   <div
+                    onDoubleClick={() => m.id > 0 && !m.deleted_at && void react(m.id, "❤️")}
                     className={cn(
-                      "max-w-[80%] rounded-2xl px-3.5 py-2 shadow-sm sm:max-w-[65%]",
+                      "relative max-w-[80%] rounded-2xl px-3.5 py-2 shadow-sm sm:max-w-[65%]",
                       mine ? "rounded-br-md bg-ink text-white" : "rounded-bl-md bg-white text-ink",
                       m.urgent && !m.deleted_at && "ring-2 ring-red-500",
                       m.id < 0 && "opacity-60",
@@ -378,10 +410,24 @@ export function ChatView({
                         ) : null}
                       </>
                     )}
-                    <p className={cn("mt-0.5 text-right text-[0.66rem]", mine ? "text-white/55" : "text-stone-dark")}>{m.id < 0 ? "wird gesendet …" : time(m.created_at)}</p>
+                    <p className={cn("mt-0.5 flex items-center justify-end gap-1 text-[0.66rem]", mine ? "text-white/55" : "text-stone-dark")}>
+                      {m.id < 0 ? "wird gesendet …" : time(m.created_at)}
+                      {mine && m.id > 0 && !m.deleted_at ? <Ticks seen={seenBy(m.id).length} total={meta.members.length} onClick={() => setInfoFor(m.id)} /> : null}
+                    </p>
+                    {reactionsOf(m.id).length ? (
+                      <ReactionChips list={reactionsOf(m.id)} me={me} nameOf={nameOf} mine={mine} onToggle={(e) => void react(m.id, e)} />
+                    ) : null}
                   </div>
-                  {!mine && canDel ? (
-                    <MsgActions open={msgMenu === m.id} onToggle={() => setMsgMenu(msgMenu === m.id ? null : m.id)} onDelete={() => void removeMsg(m.id)} />
+                  {!mine && m.id > 0 && !m.deleted_at ? (
+                    <MsgTools
+                      side="right"
+                      picking={picking === m.id}
+                      menuOpen={msgMenu === m.id}
+                      onPick={() => setPicking(picking === m.id ? null : m.id)}
+                      onReact={(e) => void react(m.id, e)}
+                      onMenu={() => setMsgMenu(msgMenu === m.id ? null : m.id)}
+                      onDelete={canDel ? () => void removeMsg(m.id) : undefined}
+                    />
                   ) : null}
                 </div>
               </div>
@@ -486,6 +532,18 @@ export function ChatView({
         </form>
       </section>
 
+      {infoFor !== null ? (
+        <SeenInfo
+          msg={msgs.find((x) => x.id === infoFor)}
+          members={meta.members}
+          reads={meta.reads}
+          reactions={reactionsOf(infoFor)}
+          nameOf={nameOf}
+          team={team}
+          onClose={() => setInfoFor(null)}
+        />
+      ) : null}
+
       {picker ? (
         <SitePicker
           onClose={() => setPicker(false)}
@@ -501,34 +559,174 @@ export function ChatView({
   );
 }
 
-function MsgActions({ open, onToggle, onDelete }: { open: boolean; onToggle: () => void; onDelete: () => void }) {
+/** Häkchen wie bei WhatsApp: ✓ gesendet · ✓✓ grau = von manchen gesehen · ✓✓ blau = von allen gesehen */
+function Ticks({ seen, total, onClick }: { seen: number; total: number; onClick: () => void }) {
+  const all = total > 0 && seen >= total;
+  const title = all ? (total === 1 ? "Gesehen" : "Von allen gesehen") : seen ? `Gesehen von ${seen} / ${total}` : "Gesendet";
   return (
-    <div className="relative self-center">
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggle();
-        }}
-        className={cn("grid size-7 place-items-center rounded-full text-stone-dark transition hover:bg-ink/10", open ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
-        aria-label="Nachricht-Optionen"
-      >
-        <MoreVertical className="size-4" />
-      </button>
-      {open ? (
-        <div className="absolute bottom-8 left-1/2 z-20 w-44 -translate-x-1/2 overflow-hidden rounded-xl border border-ink/10 bg-white py-1 shadow-xl">
+    <button type="button" onClick={onClick} title={title} aria-label={title} className="inline-flex items-center">
+      {seen ? <CheckCheck className={cn("size-3.5", all ? "text-sky-400" : "text-white/60")} strokeWidth={2.5} /> : <Check className="size-3.5" strokeWidth={2.5} />}
+    </button>
+  );
+}
+
+function ReactionChips({ list, me, nameOf, mine, onToggle }: { list: ChatReaction[]; me: string; nameOf: (e: string) => string; mine: boolean; onToggle: (e: string) => void }) {
+  const groups = [...new Set(list.map((r) => r.emoji))].map((e) => ({ e, who: list.filter((r) => r.emoji === e) }));
+  return (
+    <div className={cn("absolute -bottom-4 flex gap-1", mine ? "right-2" : "left-2")}>
+      {groups.map(({ e, who }) => {
+        const minePick = who.some((r) => r.user_email === me);
+        return (
           <button
+            key={e}
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
+            onClick={(ev) => {
+              ev.stopPropagation();
+              onToggle(e);
             }}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+            title={who.map((r) => nameOf(r.user_email)).join(", ")}
+            className={cn("qd-pop flex h-6 items-center gap-0.5 rounded-full border bg-white px-1.5 text-[0.8rem] leading-none text-ink shadow-sm transition hover:scale-110", minePick ? "border-accent/50 bg-accent/10" : "border-ink/10")}
           >
-            <Trash2 className="size-4" aria-hidden /> Für alle löschen
+            <span>{e}</span>
+            {who.length > 1 ? <span className="text-[0.68rem] font-semibold text-stone-dark">{who.length}</span> : null}
           </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MsgTools({
+  side,
+  picking,
+  menuOpen,
+  onPick,
+  onReact,
+  onMenu,
+  onInfo,
+  onDelete,
+}: {
+  side: "left" | "right";
+  picking: boolean;
+  menuOpen: boolean;
+  onPick: () => void;
+  onReact: (e: string) => void;
+  onMenu: () => void;
+  onInfo?: () => void;
+  onDelete?: () => void;
+}) {
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
+  const visible = picking || menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100";
+  return (
+    <div className={cn("relative flex shrink-0 items-center gap-0.5 self-center transition", visible, side === "left" ? "flex-row-reverse" : "")}>
+      <button type="button" onClick={stop(onPick)} className="grid size-7 place-items-center rounded-full text-stone-dark hover:bg-ink/10" aria-label="Reagieren" title="Reagieren">
+        <SmilePlus className="size-4" />
+      </button>
+      {onInfo || onDelete ? (
+        <button type="button" onClick={stop(onMenu)} className="grid size-7 place-items-center rounded-full text-stone-dark hover:bg-ink/10" aria-label="Nachricht-Optionen">
+          <MoreVertical className="size-4" />
+        </button>
+      ) : null}
+      {picking ? (
+        <div className={cn("qd-pop absolute bottom-9 z-30 flex gap-0.5 rounded-full border border-ink/10 bg-white p-1 shadow-xl", side === "left" ? "right-0" : "left-0")}>
+          {REACTIONS.map((e) => (
+            <button key={e} type="button" onClick={stop(() => onReact(e))} className="grid size-9 place-items-center rounded-full text-xl transition hover:scale-125 hover:bg-ink/[0.05]">
+              {e}
+            </button>
+          ))}
         </div>
       ) : null}
+      {menuOpen ? (
+        <div className={cn("absolute bottom-9 z-30 w-48 overflow-hidden rounded-xl border border-ink/10 bg-white py-1 shadow-xl", side === "left" ? "right-0" : "left-0")}>
+          {onInfo ? (
+            <button type="button" onClick={stop(onInfo)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-ink/[0.04]">
+              <Info className="size-4 text-stone-dark" aria-hidden /> Info · Gesehen von
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button type="button" onClick={stop(onDelete)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">
+              <Trash2 className="size-4" aria-hidden /> Für alle löschen
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SeenInfo({
+  msg,
+  members,
+  reads,
+  reactions,
+  nameOf,
+  team,
+  onClose,
+}: {
+  msg?: ChatMessage;
+  members: string[];
+  reads: ChatReadState[];
+  reactions: ChatReaction[];
+  nameOf: (e: string) => string;
+  team: TeamMember[];
+  onClose: () => void;
+}) {
+  if (!msg) return null;
+  const readOf = (e: string) => reads.find((r) => r.email === e);
+  const seen = members.filter((e) => (readOf(e)?.last_read_id ?? 0) >= msg.id);
+  const open = members.filter((e) => !seen.includes(e));
+  const when = (iso?: string) => {
+    if (!iso) return "";
+    const t = new Date(Math.max(new Date(iso).getTime(), new Date(msg.created_at).getTime()));
+    return `${day(t.toISOString())}, ${time(t.toISOString())}`;
+  };
+  const Row = ({ e, sub }: { e: string; sub?: string }) => (
+    <li className="flex items-center gap-3 px-4 py-2">
+      <Avatar email={e} team={team} size={34} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{nameOf(e)}</span>
+        {sub ? <span className="block text-xs text-stone-dark">{sub}</span> : null}
+      </span>
+      {reactions.find((r) => r.user_email === e) ? <span className="text-lg">{reactions.find((r) => r.user_email === e)!.emoji}</span> : null}
+    </li>
+  );
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+      <div className="qd-pop flex max-h-[80vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-ink/[0.07] px-4 py-3">
+          <p className="font-semibold">Nachricht-Info</p>
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-stone-dark hover:bg-ink/[0.05]" aria-label="Schließen">
+            <X className="size-5" />
+          </button>
+        </div>
+        <div className="bg-[#f4f2ee] px-4 py-3">
+          <p className="line-clamp-3 rounded-xl bg-ink px-3 py-2 text-sm text-white" dir={dirOf(msg.body)}>
+            {preview(msg) || "—"}
+          </p>
+          <p className="mt-1 text-right text-[0.7rem] text-stone-dark">Gesendet {when(msg.created_at)}</p>
+        </div>
+        <div className="overflow-y-auto pb-2">
+          <p className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-sky-600">
+            <CheckCheck className="size-4" /> Gesehen · {seen.length}
+          </p>
+          <ul>{seen.length ? seen.map((e) => <Row key={e} e={e} sub={`zuletzt aktiv im Chat ${when(readOf(e)?.read_at)}`} />) : <li className="px-4 py-2 text-sm text-stone-dark">Noch von niemandem.</li>}</ul>
+          {open.length ? (
+            <>
+              <p className="flex items-center gap-1.5 px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-stone-dark">
+                <Check className="size-4" /> Zugestellt, noch nicht gesehen · {open.length}
+              </p>
+              <ul>
+                {open.map((e) => (
+                  <Row key={e} e={e} />
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

@@ -6,8 +6,8 @@ import { db } from "@/lib/supabase/admin";
 import { listFiles, teamMembers } from "@/lib/files/server";
 import { deleteObject, headObject, isR2Configured, presignUpload } from "@/lib/files/r2";
 import { pushChat } from "@/lib/push/server";
-import { CHAT_COLS, deletedSince, getMessages, incomingSince, latestChatId, listConversations, markRead } from "@/lib/chat/server";
-import { convFor, preview, type ChatAttachment, type ChatConversation, type ChatMessage } from "@/lib/chat/shared";
+import { CHAT_COLS, convMeta, deletedSince, getMessages, incomingSince, latestChatId, listConversations, markRead } from "@/lib/chat/server";
+import { convFor, isMember, preview, type ChatAttachment, type ChatConversation, type ChatMessage } from "@/lib/chat/shared";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 const MAX_CHAT_FILE = 500 * 1024 * 1024;
@@ -101,7 +101,7 @@ export async function sendChatMessage(input: z.input<typeof sendSchema>): Promis
 }
 
 /** Neue Nachrichten seit afterId (als gelesen markieren) + gelöschte + aktualisierte Gesprächsliste */
-export async function pollChat(to: string, afterId: number, since: string): Promise<Result<{ messages: ChatMessage[]; deleted: number[]; conversations: ChatConversation[] }>> {
+export async function pollChat(to: string, afterId: number, since: string, fromId = 0): Promise<Result<{ messages: ChatMessage[]; deleted: number[]; conversations: ChatConversation[]; meta: Awaited<ReturnType<typeof convMeta>> }>> {
   const admin = await assertAdmin();
   const me = admin.email.toLowerCase();
   const r = await resolveConv(me, to);
@@ -109,7 +109,24 @@ export async function pollChat(to: string, afterId: number, since: string): Prom
   const [messages, deleted] = await Promise.all([getMessages(me, r.conv, Math.max(0, Math.floor(afterId) || 0)), deletedSince(r.conv, since)]);
   const lastId = messages.at(-1)?.id ?? 0;
   if (lastId) await markRead(me, r.conv, lastId);
-  return { ok: true, data: { messages, deleted, conversations: await listConversations(me) } };
+  const [conversations, meta] = await Promise.all([listConversations(me), convMeta(me, r.conv, Math.floor(fromId) || 0)]);
+  return { ok: true, data: { messages, deleted, conversations, meta } };
+}
+
+/** Reaktion setzen, ändern oder (gleiches Emoji / null) entfernen – eine pro Person */
+export async function reactChat(id: number, emoji: string | null): Promise<Result<null>> {
+  const admin = await assertAdmin();
+  const me = admin.email.toLowerCase();
+  if (emoji !== null && (typeof emoji !== "string" || !emoji.trim() || emoji.length > 16)) return { ok: false, error: "Ungültige Reaktion." };
+  const { data: m } = await db().from("staff_chat_messages").select("id, conv, deleted_at").eq("id", Math.floor(id)).maybeSingle();
+  if (!m || m.deleted_at || !isMember(m.conv, me)) return { ok: false, error: "Nachricht nicht gefunden." };
+  const { data: cur } = await db().from("staff_chat_reactions").select("emoji").eq("message_id", m.id).eq("user_email", me).maybeSingle();
+  if (!emoji || cur?.emoji === emoji) {
+    await db().from("staff_chat_reactions").delete().eq("message_id", m.id).eq("user_email", me);
+    return { ok: true, data: null };
+  }
+  const { error } = await db().from("staff_chat_reactions").upsert({ message_id: m.id, user_email: me, conv: m.conv, emoji, created_at: new Date().toISOString() });
+  return error ? { ok: false, error: "Reaktion fehlgeschlagen." } : { ok: true, data: null };
 }
 
 /** Eigene Nachricht löschen (Inhaber/Admin dürfen jede löschen) – für alle */

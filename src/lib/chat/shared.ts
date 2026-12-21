@@ -1,6 +1,10 @@
 /** Team-Chat: gemeinsame Typen und Helfer (Server + Browser) */
 export type ChatAttachment = { kind: "upload"; key: string; name: string; size: number; type: string } | { kind: "file"; fileId: string; name: string; size: number; type: string };
 export type ChatMessage = { id: number; conv: string; sender_email: string; body: string; urgent: boolean; created_at: string; attachments: ChatAttachment[]; deleted_at: string | null };
+export type ChatReaction = { message_id: number; user_email: string; emoji: string };
+/** Lesestand der anderen Mitglieder eines Gesprächs */
+export type ChatReadState = { email: string; last_read_id: number; read_at: string };
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "✅", "🔥"] as const;
 export type ChatConversation = { key: string; conv: string; title: string; email: string | null; last: ChatMessage | null; unread: number };
 
 /** Gesprächs-Schlüssel: „alle“ → Gruppe, sonst E-Mail des Gegenübers */

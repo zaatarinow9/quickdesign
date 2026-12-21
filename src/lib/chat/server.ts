@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
 import { teamMembers } from "@/lib/files/server";
-import { convFor, type ChatConversation, type ChatMessage } from "./shared";
+import { convFor, otherOf, type ChatConversation, type ChatMessage, type ChatReaction, type ChatReadState } from "./shared";
 
 export const CHAT_COLS = "id, conv, sender_email, body, urgent, created_at, attachments, deleted_at";
 
@@ -64,8 +64,9 @@ export async function markRead(me: string, conv: string, id: number) {
   me = me.toLowerCase();
   const { data } = await db().from("staff_chat_reads").select("last_read_id").eq("user_email", me).eq("conv", conv).maybeSingle();
   if (data && Number(data.last_read_id) >= id) return;
-  if (data) await db().from("staff_chat_reads").update({ last_read_id: id }).eq("user_email", me).eq("conv", conv);
-  else await db().from("staff_chat_reads").insert({ user_email: me, conv, last_read_id: id });
+  const read_at = new Date().toISOString();
+  if (data) await db().from("staff_chat_reads").update({ last_read_id: id, read_at }).eq("user_email", me).eq("conv", conv);
+  else await db().from("staff_chat_reads").insert({ user_email: me, conv, last_read_id: id, read_at });
 }
 
 /** Neue, ungelesene Nachrichten an mich (für den Hinweis auf allen Seiten) */
@@ -84,4 +85,19 @@ export async function incomingSince(me: string, afterId: number): Promise<ChatMe
 export async function latestChatId(): Promise<number> {
   const { data } = await db().from("staff_chat_messages").select("id").order("id", { ascending: false }).limit(1).maybeSingle();
   return Number(data?.id ?? 0);
+}
+
+/** Wer im Gespräch bis wohin gelesen hat (ohne mich) + Reaktionen ab einer Nachricht */
+export async function convMeta(me: string, conv: string, fromId: number): Promise<{ reads: ChatReadState[]; reactions: ChatReaction[]; members: string[] }> {
+  me = me.toLowerCase();
+  const members = conv === "all" ? (await teamMembers()).map((m) => m.email).filter((e) => e !== me) : [otherOf(conv, me)!].filter(Boolean);
+  const [{ data: reads }, { data: reactions }] = await Promise.all([
+    db().from("staff_chat_reads").select("user_email, last_read_id, read_at").eq("conv", conv).in("user_email", members.length ? members : ["-"]),
+    db().from("staff_chat_reactions").select("message_id, user_email, emoji").eq("conv", conv).gte("message_id", Math.max(0, fromId)).order("created_at").limit(2000),
+  ]);
+  return {
+    members,
+    reads: (reads ?? []).map((r) => ({ email: r.user_email as string, last_read_id: Number(r.last_read_id), read_at: r.read_at as string })),
+    reactions: (reactions ?? []).map((r) => ({ message_id: Number(r.message_id), user_email: r.user_email as string, emoji: r.emoji as string })),
+  };
 }
