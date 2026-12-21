@@ -21,9 +21,10 @@ export function PushRuntime({ unread, sound }: { unread: number; sound: boolean 
       if (on) void enablePush().catch(() => null);
     });
     const onMsg = (e: MessageEvent) => {
-      const d = e.data as { type?: string; url?: string } | null;
+      const d = e.data as { type?: string; url?: string; category?: string } | null;
       if (d?.type === "qd-push") {
-        if (sound && document.visibilityState === "visible") chime();
+        // Chat hat einen eigenen, lauteren Ton (ChatAlert)
+        if (sound && d.category !== "chat" && document.visibilityState === "visible") chime();
         router.refresh();
       } else if (d?.type === "qd-open" && d.url) router.push(d.url);
       else if (d?.type === "qd-resubscribe") void enablePush().catch(() => null);

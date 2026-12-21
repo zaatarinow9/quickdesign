@@ -15,6 +15,7 @@ import { chatUnreadTotal } from "@/lib/chat/server";
 import { signOut } from "@/app/admin/auth-actions";
 import { Sidebar } from "@/components/admin/Sidebar";
 import { AdminLive } from "@/components/admin/AdminLive";
+import { ChatAlert } from "@/components/admin/chat/ChatAlert";
 import { FeedbackProvider } from "@/components/admin/feedback";
 import { CommandPalette } from "@/components/admin/CommandPalette";
 import { NavProgress } from "@/components/admin/NavProgress";
@@ -68,6 +69,9 @@ export default async function PanelLayout({
         <PushRuntime unread={notifications.unread} sound={pushPrefs.sound} />
         <Suspense fallback={null}>
           <NavProgress />
+        </Suspense>
+        <Suspense fallback={null}>
+          <ChatAlert url={process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""} anonKey={process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? ""} />
         </Suspense>
       </div>
     </FeedbackProvider>
