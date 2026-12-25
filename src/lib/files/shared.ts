@@ -223,15 +223,60 @@ export function canonicalSection(name: string): string {
   if (/hartschaum|schaum|forex|pvc|kapa|dibond/.test(n)) return "Hartschaum";
   return name;
 }
+/* ------------------------------ CNC: Kundenordner ------------------------------ */
+
+/** Offene CNC-Kundenordner: CNC/Kunden/<Kunde>/<Material> – Materialordner frei wählbar */
+export const CNC_ROOT = "CNC";
+export const CNC_JOBS_ROOT = "CNC/Kunden";
+export const CNC_DONE_ROOT = "CNC/Erledigt";
+/** Vorschläge beim Anlegen – jeder Kundenordner bekommt nur die gewählten */
+export const CNC_SECTIONS = ["Acryl", "Holz", "Alu-Verbund", "Forex / PVC", "MDF", "Aluminium", "Hartschaum"] as const;
+/** typische CNC-/Fräs-/Schneidedateien */
+export const CNC_EXT = ["dxf", "dwg", "svg", "ai", "eps", "pdf", "nc", "tap", "gcode", "crv", "crv3d", "cdr", "plt", "hpgl"];
+
+export function canonicalCncSection(name: string): string {
+  // Namen mit Details (Stärke, Farbe …) bleiben wie sie sind: „Acryl 5 mm schwarz“
+  if (/\d/.test(name) || name.trim().split(/\s+/).length > 2) return name;
+  const n = name.toLowerCase().replace(/[\s_\-.]+/g, "");
+  if (/acryl|plexi|pmma|acrylglas/.test(n)) return "Acryl";
+  if (/^holz|sperrholz|multiplex|birke|eiche|buche|wood/.test(n)) return "Holz";
+  if (/aluverbund|dibond|alucobond|alu?komposit|verbund|kompositt/.test(n)) return "Alu-Verbund";
+  if (/forex|pvc|hartpvc/.test(n)) return "Forex / PVC";
+  if (/^mdf/.test(n)) return "MDF";
+  if (/^alu(minium)?$|aluminium|alublech/.test(n)) return "Aluminium";
+  if (/hartschaum|schaum|kapa|depron/.test(n)) return "Hartschaum";
+  return name;
+}
+
+/** Bereiche mit Kundenordnern (3D-Druck und CNC) */
+export type JobBoardKey = "3d" | "cnc";
+export const JOB_BOARDS: Record<JobBoardKey, { root: string; jobs: string; done: string; sections: readonly string[]; fixed: boolean; page: string; label: string }> = {
+  "3d": { root: PRINT3D_ROOT, jobs: JOBS_ROOT, done: JOBS_DONE_ROOT, sections: JOB_SECTIONS, fixed: true, page: "/admin/dateien/3d-druck", label: "3D-Druck" },
+  cnc: { root: CNC_ROOT, jobs: CNC_JOBS_ROOT, done: CNC_DONE_ROOT, sections: CNC_SECTIONS, fixed: false, page: "/admin/dateien/cnc", label: "CNC" },
+};
+export const isJobBoardKey = (v: unknown): v is JobBoardKey => v === "3d" || v === "cnc";
+/** zu welchem Bereich gehört ein Pfad (Kunden- oder Erledigt-Ordner)? */
+export function jobBoardOf(path: string): JobBoardKey | null {
+  for (const k of Object.keys(JOB_BOARDS) as JobBoardKey[]) {
+    const b = JOB_BOARDS[k];
+    if (path === b.jobs || path.startsWith(`${b.jobs}/`) || path.startsWith(`${b.done}/`)) return k;
+  }
+  return null;
+}
+
 /** Hochgeladene Ordnerpfade unter dem Kundenordner-Bereich vereinheitlichen.
- *  base = JOBS_ROOT: erstes Segment = Kunde, zweites = Abteilung; base = Kundenordner: erstes Segment = Abteilung */
+ *  base = Kunden-Wurzel: erstes Segment = Kunde, zweites = Abteilung; base = Kundenordner: erstes Segment = Abteilung */
 export function mapJobDir(base: string, dir: string): string {
   const segs = dir.split("/").filter(Boolean);
-  if (base === JOBS_ROOT) {
+  const key = jobBoardOf(base);
+  if (!key) return segs.join("/");
+  const b = JOB_BOARDS[key];
+  const canon = key === "cnc" ? canonicalCncSection : canonicalSection;
+  if (base === b.jobs) {
     if (!segs.length) return "Ohne Kundenordner";
-    if (segs.length > 1) segs[1] = canonicalSection(segs[1]);
+    if (segs.length > 1) segs[1] = canon(segs[1]);
     return segs.join("/");
   }
-  if (base.startsWith(`${JOBS_ROOT}/`) && base.split("/").length === 3 && segs.length) segs[0] = canonicalSection(segs[0]);
+  if (base.startsWith(`${b.jobs}/`) && base.split("/").length === 3 && segs.length) segs[0] = canon(segs[0]);
   return segs.join("/");
 }

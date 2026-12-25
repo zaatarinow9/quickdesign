@@ -3,10 +3,10 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, CheckCircle2, ChevronRight, Cuboid, FolderOpen, FolderPlus, FolderUp, Layers, Loader2, Plus, RotateCcw, Upload, Zap } from "lucide-react";
-import { createJobFolder, finishJobFolder } from "@/app/admin/file-actions";
+import { Archive, Check, CheckCircle2, ChevronRight, Cuboid, FolderOpen, FolderPlus, FolderUp, Layers, Loader2, Plus, RotateCcw, Square, Trees, Upload, X, Zap } from "lucide-react";
+import { addJobSection, createJobFolder, finishJobFolder } from "@/app/admin/file-actions";
 import type { JobFolder } from "@/lib/files/server";
-import { formatBytes, JOBS_ROOT, printDayLabel } from "@/lib/files/shared";
+import { formatBytes, JOB_BOARDS, printDayLabel, type JobBoardKey } from "@/lib/files/shared";
 import { Notice } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
 
@@ -17,10 +17,38 @@ const SECTION_STYLE: Record<string, { icon: typeof Cuboid; tone: string; hint: s
   "3D": { icon: Cuboid, tone: "bg-sky-500/10 text-sky-700", hint: "STL, 3MF, G-Code …" },
   Laser: { icon: Zap, tone: "bg-amber-500/12 text-amber-700", hint: "SVG, DXF, AI, PDF …" },
   Hartschaum: { icon: Layers, tone: "bg-emerald-500/10 text-emerald-700", hint: "Druck-/Fräsdaten" },
+  Acryl: { icon: Square, tone: "bg-sky-500/10 text-sky-700", hint: "DXF, SVG, AI …" },
+  Holz: { icon: Trees, tone: "bg-amber-500/12 text-amber-800", hint: "DXF, SVG, NC …" },
+  "Alu-Verbund": { icon: Layers, tone: "bg-slate-500/12 text-slate-700", hint: "DXF, AI, PDF …" },
+  "Forex / PVC": { icon: Square, tone: "bg-violet-500/10 text-violet-700", hint: "DXF, SVG, PDF …" },
+  MDF: { icon: Trees, tone: "bg-orange-500/10 text-orange-700", hint: "DXF, NC …" },
+  Aluminium: { icon: Layers, tone: "bg-zinc-500/12 text-zinc-700", hint: "DXF, NC …" },
 };
 
-/** 3D-Druck: Kundenordner mit den Abteilungen 3D, Laser und Hartschaum */
-export function JobBoard({ open, done }: { open: JobFolder[]; done: (JobFolder & { date: string })[] }) {
+/** Kundenordner (3D-Druck: 3D / Laser / Hartschaum · CNC: frei wählbare Materialordner) */
+export function JobBoard({ open, done, board = "3d" }: { open: JobFolder[]; done: (JobFolder & { date: string })[]; board?: JobBoardKey }) {
+  const B = JOB_BOARDS[board];
+  const JOBS_ROOT = B.jobs;
+  const [picked, setPicked] = useState<string[]>(B.fixed ? [...B.sections] : ["Acryl", "Holz", "Alu-Verbund"]);
+  const [custom, setCustom] = useState("");
+  const [extraFor, setExtraFor] = useState<string | null>(null);
+  const [extra, setExtra] = useState("");
+  const togglePick = (n: string) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
+  const addCustom = () => {
+    const v = custom.trim().replace(/\//g, "-");
+    if (v && !picked.includes(v)) setPicked((p) => [...p, v]);
+    setCustom("");
+  };
+  const addSection = (path: string) =>
+    start(async () => {
+      const r = await addJobSection({ path, name: extra });
+      setMsg(r);
+      if (r.ok) {
+        setExtra("");
+        setExtraFor(null);
+        router.refresh();
+      }
+    });
   const router = useRouter();
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
@@ -29,11 +57,11 @@ export function JobBoard({ open, done }: { open: JobFolder[]; done: (JobFolder &
 
   const create = () =>
     start(async () => {
-      const r = await createJobFolder(name);
+      const r = await createJobFolder(name, board, picked);
       if (r.error) return setMsg({ error: r.error });
       setName("");
       setAdding(false);
-      setMsg({ ok: `Kundenordner „${r.path?.split("/").pop()}“ mit 3D, Laser und Hartschaum angelegt.` });
+      setMsg({ ok: `Kundenordner „${r.path?.split("/").pop()}“ angelegt${r.sections?.length ? ` mit ${r.sections.join(", ")}` : ""}.` });
       router.refresh();
     });
   const finish = (path: string, reopen = false) =>
@@ -45,6 +73,11 @@ export function JobBoard({ open, done }: { open: JobFolder[]; done: (JobFolder &
 
   return (
     <section className="space-y-4">
+      <datalist id={`sec-${board}`}>
+        {B.sections.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto flex items-center gap-2 text-lg font-semibold">
           <FolderOpen className="size-5 text-accent" aria-hidden /> Kundenordner
@@ -58,8 +91,17 @@ export function JobBoard({ open, done }: { open: JobFolder[]; done: (JobFolder &
         </button>
       </div>
       <p className="text-sm text-stone-dark">
-        Ordner einfach auf die Seite ziehen: <b>Kundenname</b> › <b>3D</b> / <b>Laser</b> / <b>Hartschaum</b>. Die Struktur bleibt erhalten, Unterordner wie „laser-dateien“ oder „Schaumplatten“ werden automatisch richtig zugeordnet. Fehlgeschlagene
-        Dateien werden automatisch neu versucht.
+        {board === "cnc" ? (
+          <>
+            Ordner einfach auf die Seite ziehen: <b>Kundenname</b> › <b>Acryl</b> / <b>Holz</b> / <b>Alu-Verbund</b> … – die Struktur bleibt erhalten, Ordner wie „plexi“ oder „dibond“ werden automatisch richtig benannt. Materialordner sind frei
+            wählbar.
+          </>
+        ) : (
+          <>
+            Ordner einfach auf die Seite ziehen: <b>Kundenname</b> › <b>3D</b> / <b>Laser</b> / <b>Hartschaum</b>. Die Struktur bleibt erhalten, Unterordner wie „laser-dateien“ oder „Schaumplatten“ werden automatisch richtig zugeordnet.
+          </>
+        )}{" "}
+        Fehlgeschlagene Dateien werden automatisch neu versucht.
       </p>
 
       {adding ? (
@@ -74,6 +116,40 @@ export function JobBoard({ open, done }: { open: JobFolder[]; done: (JobFolder &
           <button type="submit" disabled={pending || !name.trim()} className="adm-btn adm-btn-primary">
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />} Anlegen
           </button>
+          {!B.fixed ? (
+            <div className="w-full space-y-2 pt-1">
+              <p className="text-xs font-medium text-stone-dark">Unterordner (Material) – antippen zum Wählen:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[...new Set([...B.sections, ...picked])].map((n) => {
+                  const on = picked.includes(n);
+                  return (
+                    <button key={n} type="button" onClick={() => togglePick(n)} className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition", on ? "bg-ink text-white ring-ink" : "bg-white text-stone-dark ring-ink/10 hover:ring-ink/25")}>
+                      {on ? <Check className="size-3.5" aria-hidden /> : <Plus className="size-3.5" aria-hidden />} {n}
+                    </button>
+                  );
+                })}
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-1 ring-1 ring-ink/10">
+                  <input
+                    value={custom}
+                    onChange={(e) => setCustom(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustom();
+                      }
+                    }}
+                    placeholder="Eigener Ordner …"
+                    className="h-8 w-36 bg-transparent px-2 text-sm outline-none"
+                    maxLength={60}
+                  />
+                  <button type="button" onClick={addCustom} disabled={!custom.trim()} className="grid size-7 place-items-center rounded-full text-stone-dark hover:bg-ink/5 disabled:opacity-40" aria-label="Ordner hinzufügen">
+                    <Plus className="size-4" aria-hidden />
+                  </button>
+                </span>
+              </div>
+              <p className="text-xs text-stone-dark">{picked.length ? `Wird angelegt: ${picked.join(" · ")}` : "Ohne Unterordner – später jederzeit hinzufügbar."}</p>
+            </div>
+          ) : null}
         </form>
       ) : null}
 
@@ -125,6 +201,29 @@ export function JobBoard({ open, done }: { open: JobFolder[]; done: (JobFolder &
                   </li>
                 ) : null}
               </ul>
+              {!B.fixed ? (
+                extraFor === j.path ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      addSection(j.path);
+                    }}
+                    className="mt-2 flex items-center gap-1.5"
+                  >
+                    <input autoFocus value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="z. B. Acryl schwarz 5 mm" className="adm-input h-9 min-w-0 flex-1 text-sm" maxLength={60} list={`sec-${board}`} />
+                    <button type="submit" disabled={pending || !extra.trim()} className="adm-btn adm-btn-primary adm-btn-sm">
+                      <Plus className="size-4" aria-hidden />
+                    </button>
+                    <button type="button" onClick={() => setExtraFor(null)} className="adm-btn adm-btn-ghost adm-btn-sm" aria-label="Abbrechen">
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </form>
+                ) : (
+                  <button type="button" onClick={() => (setExtraFor(j.path), setExtra(""))} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/15 py-1.5 text-xs font-medium text-stone-dark hover:border-ink/30 hover:text-ink">
+                    <FolderPlus className="size-3.5" aria-hidden /> Unterordner hinzufügen
+                  </button>
+                )
+              ) : null}
               <div className="mt-auto flex flex-wrap gap-2 pt-3">
                 <button type="button" onClick={() => uploadTo(j.path, "dir")} className="adm-btn adm-btn-ghost adm-btn-sm">
                   <FolderUp className="size-4" aria-hidden /> Ordner dazu

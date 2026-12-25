@@ -12,7 +12,7 @@ import { logActivity } from "@/lib/admin/log";
 import { sendMail } from "@/lib/email/send";
 import { fileNotifyEmail } from "@/lib/email/project-templates";
 import { deleteObject, headObject, isR2Configured, presignUpload } from "@/lib/files/r2";
-import { JOBS_ROOT, JOBS_DONE_ROOT, JOB_SECTIONS, mapJobDir, PRINT_KINDS, isPrintKind, isHexColor, type MaterialColor, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
+import { JOBS_ROOT, JOB_SECTIONS, JOB_BOARDS, isJobBoardKey, jobBoardOf, type JobBoardKey, mapJobDir, PRINT_KINDS, isPrintKind, isHexColor, type MaterialColor, type PrintKind, printedFolderOf, datePrefix, fileStatusInfo, folderColors, formatBytes, isFileStatus, type FileStatus, joinFolder, MAX_FILE_SIZE, normalizeFolder, parentFolder, UPLOAD_CHUNK } from "@/lib/files/shared";
 import { logProjectEvent } from "@/lib/projects/server";
 import { trashFiles, trashFolder } from "@/lib/admin/delete";
 import type { ActionState } from "./document-actions";
@@ -576,27 +576,49 @@ function jobSectionFolders(folders: string[]): string[] {
   return [...out];
 }
 
-/** Neuen Kundenordner mit 3D / Laser / Hartschaum anlegen */
-export async function createJobFolder(name: string): Promise<{ path?: string; error?: string }> {
+const cleanSegment = (v: unknown) => normalizeFolder(String(v ?? "").replace(/\//g, "-")).slice(0, 60);
+
+/** Neuen Kundenordner anlegen – 3D-Druck: immer 3D / Laser / Hartschaum; CNC: die gewählten Materialordner */
+export async function createJobFolder(name: string, board: JobBoardKey = "3d", sections?: string[]): Promise<{ path?: string; sections?: string[]; error?: string }> {
   const admin = await assertAdmin();
-  const clean = normalizeFolder(String(name ?? "").replace(/\//g, "-"));
+  if (!isJobBoardKey(board)) return { error: "Ungültiger Bereich." };
+  const b = JOB_BOARDS[board];
+  const clean = cleanSegment(name);
   if (!clean) return { error: "Bitte den Kundennamen eingeben." };
-  const path = joinFolder(JOBS_ROOT, clean);
-  await ensureFolders([path, ...JOB_SECTIONS.map((s) => `${path}/${s}`)], admin.email);
-  await logActivity(admin.email, "angelegt", "ordner", null, `Kundenordner „${clean}“`);
+  const subs = b.fixed ? [...b.sections] : [...new Set((sections ?? []).map(cleanSegment).filter(Boolean))].slice(0, 20);
+  const path = joinFolder(b.jobs, clean);
+  await ensureFolders([b.root, b.jobs, path, ...subs.map((s) => `${path}/${s}`)], admin.email);
+  await logActivity(admin.email, "angelegt", "ordner", null, `${b.label}-Kundenordner „${clean}“`);
   paths();
-  revalidatePath("/admin/dateien/3d-druck");
-  return { path };
+  revalidatePath(b.page);
+  return { path, sections: subs };
 }
 
-/** Kundenordner fertig → 3D-Druck/Erledigt/<Datum>/<Kunde>; zurück → 3D-Druck/Kunden/<Kunde> */
+/** Weiteren Unterordner (z. B. Material) in einem Kundenordner anlegen */
+export async function addJobSection(input: { path: string; name: string }): Promise<{ ok?: string; error?: string }> {
+  const admin = await assertAdmin();
+  const job = normalizeFolder(input.path);
+  const board = jobBoardOf(job);
+  if (!board || !job.startsWith(`${JOB_BOARDS[board].jobs}/`) || job.split("/").length !== 3) return { error: "Ungültiger Ordner." };
+  const name = cleanSegment(input.name);
+  if (!name) return { error: "Bitte einen Namen eingeben." };
+  await ensureFolders([`${job}/${name}`], admin.email);
+  paths();
+  revalidatePath(JOB_BOARDS[board].page);
+  return { ok: `Ordner „${name}“ angelegt.` };
+}
+
+/** Kundenordner fertig → <Bereich>/Erledigt/<Datum>/<Kunde>; zurück → <Bereich>/Kunden/<Kunde> */
 export async function finishJobFolder(input: { path: string; reopen?: boolean }): Promise<{ ok?: string; error?: string }> {
   const admin = await assertAdmin();
   const from = normalizeFolder(input.path);
+  const board = jobBoardOf(from);
+  if (!board) return { error: "Ungültiger Ordner." };
+  const { jobs, done, page } = JOB_BOARDS[board];
   const name = from.split("/").pop() ?? "";
-  const valid = input.reopen ? from.startsWith(`${JOBS_DONE_ROOT}/`) && from.split("/").length === 4 : from.startsWith(`${JOBS_ROOT}/`) && from.split("/").length === 3;
+  const valid = input.reopen ? from.startsWith(`${done}/`) && from.split("/").length === 4 : from.startsWith(`${jobs}/`) && from.split("/").length === 3;
   if (!valid || !name) return { error: "Ungültiger Ordner." };
-  const target = input.reopen ? JOBS_ROOT : joinFolder(JOBS_DONE_ROOT, datePrefix());
+  const target = input.reopen ? jobs : joinFolder(done, datePrefix());
   const to = joinFolder(target, name);
   const { data: exists } = await db().from("file_folders").select("path").eq("path", to).maybeSingle();
   if (exists) return { error: `„${name}“ gibt es dort schon – bitte zuerst umbenennen.` };
@@ -605,6 +627,6 @@ export async function finishJobFolder(input: { path: string; reopen?: boolean })
   if (error) return { error: "Verschieben fehlgeschlagen." };
   await logActivity(admin.email, "verschoben", "ordner", null, `„${from}“ → „${to}“`);
   paths();
-  revalidatePath("/admin/dateien/3d-druck");
+  revalidatePath(page);
   return { ok: input.reopen ? `„${name}“ ist wieder offen.` : `„${name}“ ist fertig und liegt im Archiv.` };
 }

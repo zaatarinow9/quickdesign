@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase/admin";
 import { getSettings } from "@/lib/settings/server";
 import { fileCounts, folderIndex } from "@/lib/files/server";
-import { monthFolderPath, normalizeFolder, PRINT3D_QUEUE, PRINT_QUEUE } from "@/lib/files/shared";
+import { monthFolderPath, normalizeFolder, PRINT3D_QUEUE, PRINT_QUEUE, CNC_JOBS_ROOT } from "@/lib/files/shared";
 import { ensureYearFolders } from "@/lib/customers/folder";
 import { FolderTree } from "@/components/admin/files/FolderTree";
 
@@ -14,16 +14,17 @@ export default async function FilesLayout({ children }: { children: React.ReactN
   const s = await getSettings();
   const root = normalizeFolder(s.files.customerRoot) || "Kunden";
   await ensureYearFolders().catch(() => {});
-  const [folders, counts, mine, print, print3d] = await Promise.all([
+  const [folders, counts, mine, print, print3d, cnc] = await Promise.all([
     folderIndex(),
     fileCounts(),
     db().from("files").select("id", { count: "exact", head: true }).eq("complete", true).eq("assigned_to", admin.email.toLowerCase()).neq("status", "erledigt"),
     db().from("files").select("id", { count: "exact", head: true }).eq("complete", true).eq("folder", PRINT_QUEUE),
     db().from("files").select("id", { count: "exact", head: true }).eq("complete", true).eq("folder", PRINT3D_QUEUE),
+    db().from("files").select("id", { count: "exact", head: true }).eq("complete", true).like("folder", `${CNC_JOBS_ROOT}/%`),
   ]);
   const tree = (
     <Suspense fallback={null}>
-      <FolderTree folders={folders} customerRoot={root} thisMonth={monthFolderPath(root)} counts={{ mine: mine.count ?? 0, active: counts.aktiv, print: print.count ?? 0, print3d: print3d.count ?? 0 }} />
+      <FolderTree folders={folders} customerRoot={root} thisMonth={monthFolderPath(root)} counts={{ mine: mine.count ?? 0, active: counts.aktiv, print: print.count ?? 0, print3d: print3d.count ?? 0, cnc: cnc.count ?? 0 }} />
     </Suspense>
   );
   return (

@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { fileTypeGroups, isFileStatus, JOBS_DONE_ROOT, JOBS_ROOT, JOB_SECTIONS, PRINT_KINDS, type FileStatus, type FolderEntry, type PrintKind, type PrintMaterial, type StoredFile } from "./shared";
+import { fileTypeGroups, isFileStatus, JOB_BOARDS, type JobBoardKey, PRINT_KINDS, type FileStatus, type FolderEntry, type PrintKind, type PrintMaterial, type StoredFile } from "./shared";
 
 const COLS = "id, name, size, content_type, folder, category, status_changed_at, print_material, print_qty, project_id, message, status, assigned_to, uploaded_by, created_at, project:projects(id, number, title, customer_name, company_name)";
 
@@ -249,10 +249,11 @@ export async function printMaterials(kind: PrintKind = "druck"): Promise<PrintMa
 export type JobFolder = { path: string; name: string; total: number; size: number; last: string | null; sections: { name: string; path: string; count: number; size: number }[]; loose: number };
 
 /** Kundenordner unter `root` (offen: 3D-Druck/Kunden, fertig: 3D-Druck/Erledigt/<Datum>) mit Dateizahlen je Abteilung */
-export async function jobFolders(): Promise<{ open: JobFolder[]; done: (JobFolder & { date: string })[] }> {
+export async function jobFolders(board: JobBoardKey = "3d"): Promise<{ open: JobFolder[]; done: (JobFolder & { date: string })[] }> {
+  const { root, jobs: JOBS_ROOT, done: JOBS_DONE_ROOT, sections: JOB_SECTIONS } = JOB_BOARDS[board];
   const [{ data: stats }, { data: metas }] = await Promise.all([
-    db().from("file_folder_stats").select("folder, file_count, total_size, last_upload").like("folder", "3D-Druck/%"),
-    db().from("file_folders").select("path").like("path", "3D-Druck/%"),
+    db().from("file_folder_stats").select("folder, file_count, total_size, last_upload").like("folder", `${root}/%`),
+    db().from("file_folders").select("path").like("path", `${root}/%`),
   ]);
   const map = new Map<string, JobFolder & { date: string }>();
   const jobOf = (path: string) => {
