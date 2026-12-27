@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "quickscreen",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#09090b",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f3f4f6",
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "de.quickdesign24.quickscreen",
@@ -30,7 +30,7 @@
     "android": {
       "package": "de.quickdesign24.quickscreen",
       "adaptiveIcon": {
-        "backgroundColor": "#09090b",
+        "backgroundColor": "#0b0b0c",
         "foregroundImage": "./assets/images/splash-icon.png"
       }
     },
@@ -52,7 +52,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#09090b",
+          "backgroundColor": "#0b0b0c",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
@@ -60,7 +60,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "QuickScreen braucht Zugriff auf deine Videos, damit du sie auf deine Bildschirme senden kannst.",
+          "photosPermission": "QuickScreen benötigt Zugriff auf Ihre Videos, damit Sie diese auf Ihren Bildschirmen anzeigen können.",
           "cameraPermission": false,
           "microphonePermission": false
         }

@@ -1,44 +1,47 @@
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { isOnline, useData } from "@/lib/data";
+import { boxState, isOnline, useData } from "@/lib/data";
 import { useT } from "@/lib/i18n";
-import { NumberCard } from "@/components/boxcard";
-import { Btn, Page, RoundBtn, T, useToast } from "@/components/ui";
 import { c } from "@/lib/theme";
+import { BoxList } from "@/components/boxcard";
+import { Btn, Card, Chips, Empty, ListRow, Page, RoundBtn, useToast } from "@/components/ui";
+
+type F = "all" | "on" | "off" | "offline";
 
 export default function Screens() {
-  const { devices, refresh, send } = useData();
+  const { devices, walls, latest, refresh, send } = useData();
   const { t } = useT();
   const toast = useToast();
-  const sorted = [...devices].sort((a, b) => (a.serial ?? 1e9) - (b.serial ?? 1e9));
-  const rows: (typeof sorted)[] = [];
-  for (let i = 0; i < sorted.length; i += 2) rows.push(sorted.slice(i, i + 2));
+  const [f, setF] = useState<F>("all");
+  const list = useMemo(() => {
+    const s = [...devices].sort((a, b) => (a.serial ?? 1e9) - (b.serial ?? 1e9));
+    if (f === "all") return s;
+    return s.filter((d) => {
+      const st = boxState(d, latest);
+      return f === "on" ? st === "on" || st === "update" : st === f;
+    });
+  }, [devices, f, latest]);
 
   return (
-    <Page title={t.screens.title} onRefresh={refresh} right={<RoundBtn icon="add" filled label={t.add.title} onPress={() => router.push("/add")} />}>
-      <Btn
-        kind="secondary"
-        icon="keypad-outline"
-        label={t.screens.showNumbers}
-        onPress={async () => {
-          const ids = devices.filter((d) => isOnline(d)).map((d) => d.id);
-          const ok = await send(ids, "identify");
-          toast(ok ? t.screens.numbersSent : t.common.error);
-        }}
-      />
-      {rows.map((r, i) => (
-        <View key={i} style={{ flexDirection: "row", gap: 12 }}>
-          {r.map((d) => (
-            <NumberCard key={d.id} d={d} />
-          ))}
-          {r.length === 1 ? <View style={{ flex: 1 }} /> : null}
-        </View>
-      ))}
-      {!devices.length ? (
-        <T size={14} color={c.text2} center style={{ paddingVertical: 30 }}>
-          {t.home.empty}
-        </T>
-      ) : null}
+    <Page title={t.screens.title} onRefresh={refresh} right={<RoundBtn filled icon="add" label={t.screens.add} onPress={() => router.push("/add")} />}>
+      <Chips<F> items={[{ key: "all", label: t.content.all }, { key: "on", label: t.state.on }, { key: "off", label: t.state.off }, { key: "offline", label: t.state.offline }]} value={f} onChange={setF} scroll />
+      {list.length ? <BoxList list={list} /> : <Empty icon="tv-outline" text={devices.length ? t.box.nothing : t.home.empty} />}
+
+      <Card>
+        <ListRow
+          icon="keypad-outline"
+          label={t.screens.showNumbers}
+          onPress={async () => {
+            const ids = devices.filter((d) => isOnline(d)).map((d) => d.id);
+            if (!ids.length) return toast(t.box.unavailable);
+            toast((await send(ids, "identify")) ? t.screens.numbersSent : t.common.error);
+          }}
+        />
+        <View style={{ height: 1, backgroundColor: c.line, marginHorizontal: 14 }} />
+        <ListRow icon="grid-outline" label={t.screens.walls} value={walls.length ? t.screens.wallsSub(walls.length) : undefined} onPress={() => router.push("/walls")} />
+      </Card>
+      {!devices.length ? <Btn icon="add" label={t.screens.add} onPress={() => router.push("/add")} /> : null}
     </Page>
   );
 }

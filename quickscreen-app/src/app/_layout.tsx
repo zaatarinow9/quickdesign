@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
-import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
+import { Outfit_600SemiBold } from "@expo-google-fonts/outfit";
 import { LangProvider, useT } from "@/lib/i18n";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { DataProvider } from "@/lib/data";
@@ -26,8 +26,8 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
       <T size={13} color={c.text2} center>
         {error.message}
       </T>
-      <Pressable onPress={() => void retry()} style={{ marginTop: 10, backgroundColor: c.magenta, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 12 }}>
-        <T w="bold">Erneut versuchen · إعادة المحاولة</T>
+      <Pressable onPress={() => void retry()} style={{ marginTop: 10, backgroundColor: c.text, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 12 }}>
+        <T w="bold" color="#fff">Erneut versuchen · إعادة المحاولة</T>
       </Pressable>
     </View>
   );
@@ -39,7 +39,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <LangProvider>
           <AuthProvider>
-            <StatusBar style="light" />
+            <StatusBar style="dark" />
             <ToastProvider>
               <Gate />
             </ToastProvider>
@@ -58,7 +58,7 @@ function Gate() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
-    SpaceGrotesk_700Bold,
+    Outfit_600SemiBold,
     "Thmanyah-Regular": require("../../assets/fonts/Thmanyah-Regular.otf"),
     "Thmanyah-Medium": require("../../assets/fonts/Thmanyah-Medium.otf"),
     "Thmanyah-Bold": require("../../assets/fonts/Thmanyah-Bold.otf"),
@@ -93,6 +93,7 @@ function Gate() {
         <Stack.Screen name="box/[id]" />
         <Stack.Screen name="add" options={{ presentation: "modal" }} />
         <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+        <Stack.Screen name="walls" />
       </Stack>
     </DataProvider>
   );
